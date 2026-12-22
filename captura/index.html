@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ebenezer — Captura de Productos</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ebenezer" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding-bottom: 32px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15,23,42,.2);
+    }
+    .brand-title { font-size: 18px; font-weight: 800; line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: #94a3b8; font-weight: 600; margin-top: 2px; }
+    .btn-install {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-install:active { opacity: .85; }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(15,23,42,.05);
+    }
+    /* Scanner */
+    .scanner-wrap { background: #0f172a; color: #fff; border-bottom: 1px solid #334155; }
+    .scanner-head {
+      padding: 8px 12px;
+      background: rgba(2,6,23,.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .scanner-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #64748b;
+      margin-right: 6px;
+    }
+    .scanner-dot.on { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .scanner-btns { display: flex; gap: 6px; }
+    .sbtn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: none;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .sbtn.off { background: #dc2626; color: #fff; }
+    .sbtn.on { background: #059669; color: #fff; }
+    .video-box {
+      position: relative;
+      height: 130px;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: height .2s;
+    }
+    .video-box.tall { height: 210px; }
+    .video-box video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .video-box video.show { display: block; }
+    .laser-frame {
+      position: absolute;
+      width: 82%;
+      height: 52px;
+      border: 2px solid rgba(52,211,153,.85);
+      border-radius: 10px;
+      pointer-events: none;
+      display: none;
+    }
+    .laser-frame.show { display: block; }
+    .laser-line {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 50%;
+      height: 2px;
+      background: #f43f5e;
+    }
+    .cam-msg {
+      text-align: center;
+      padding: 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .cam-retry {
+      margin-top: 8px;
+      background: #1e293b;
+      color: #6ee7b7;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .scan-flash {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      background: #059669;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      text-align: center;
+      display: none;
+    }
+    .scan-flash.show { display: block; }
+    /* Form */
+    .form-body { padding: 14px; display: flex; flex-direction: column; gap: 11px; }
+    .form-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .form-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .btn-cancel {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #475569;
+      margin-bottom: 4px;
+      letter-spacing: .03em;
+    }
+    .field label.price-lbl { color: #047857; }
+    .input-wrap { position: relative; }
+    .input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      background: #f8fafc;
+      color: #0f172a;
+      outline: none;
+    }
+    .input:focus { border-color: #2563eb; background: #fff; }
+    .input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding-right: 36px; }
+    .input.price { border-color: #34d399; background: #fff; font-size: 18px; font-weight: 900; }
+    .input.price:focus { border-color: #059669; }
+    .clear-x {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 4px 8px;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-save {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(37,99,235,.25);
+    }
+    .btn-save:active { transform: scale(.99); }
+    .notice {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      line-height: 1.35;
+    }
+    .notice.ok { display: block; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .notice.warn { display: block; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .notice.err { display: block; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+    .notice-btn {
+      margin-top: 6px;
+      background: #d97706;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    /* WhatsApp Card */
+    .wa-card {
+      background: #064e3b;
+      color: #fff;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wa-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .wa-count { font-size: 14px; font-weight: 900; }
+    .wa-badge {
+      background: rgba(255,255,255,.14);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .btn-wa {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: #10b981;
+      color: #022c22;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-wa:disabled { opacity: .45; cursor: not-allowed; }
+    .wa-sub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-wa-sec {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.25);
+      background: rgba(255,255,255,.08);
+      color: #ecfdf5;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-wa-sec:disabled { opacity: .4; cursor: not-allowed; }
+    /* List */
+    .list-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .list-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .list-title { font-size: 12px; font-weight: 900; text-transform: uppercase; color: #475569; }
+    .btn-clear-all {
+      border: none;
+      background: #fff1f2;
+      color: #be123c;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .search-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #f8fafc;
+      outline: none;
+    }
+    .list-items { max-height: 360px; overflow-y: auto; }
+    .item-row {
+      padding: 11px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .item-info { min-width: 0; flex: 1; }
+    .item-name { font-size: 14px; font-weight: 800; color: #0f172a; word-break: break-word; }
+    .item-code {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .item-code.empty { background: #f1f5f9; color: #64748b; }
+    .item-actions { display: flex; align-items: center; gap: 6px; shrink: 0; }
+    .item-price { font-size: 14px; font-weight: 900; color: #047857; margin-right: 4px; white-space: nowrap; }
+    .icon-btn {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .icon-btn.del { color: #be123c; border-color: #fecdd3; background: #fff1f2; padding: 7px 9px; }
+    .empty-state { padding: 28px 16px; text-align: center; font-size: 13px; color: #64748b; font-weight: 600; }
+    .install-help {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      display: none;
+    }
+    .install-help.show { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="brand-title">Ebenezer</div>
+      <div class="brand-sub">Captura de Productos</div>
+    </div>
+    <button id="installBtn" type="button" class="btn-install">Instalar App</button>
+  </header>
+
+  <main class="container">
+    <div id="installHelp" class="install-help">
+      <strong>Cómo instalar en tu celular (funciona sin internet):</strong><br />
+      • <strong>Android (Chrome):</strong> toca los 3 puntos (⋮) arriba a la derecha → <strong>"Instalar aplicación"</strong> o <strong>"Agregar a la pantalla principal"</strong>.<br />
+      • <strong>iPhone (Safari):</strong> toca el botón <strong>Compartir</strong> abajo → <strong>"Agregar a inicio"</strong>.
+    </div>
+
+    <!-- Tarjeta Unificada: Cámara + 3 Campos -->
+    <section class="card">
+      <div class="scanner-wrap">
+        <div class="scanner-head">
+          <div><span id="scanDot" class="scanner-dot"></span><span id="scanTitle">Lector de Código de Barras</span></div>
+          <div class="scanner-btns">
+            <button id="flipCamBtn" type="button" class="sbtn" title="Cambiar cámara">↻</button>
+            <button id="sizeCamBtn" type="button" class="sbtn" title="Tamaño">+</button>
+            <button id="toggleCamBtn" type="button" class="sbtn off">OFF</button>
+          </div>
+        </div>
+        <div id="videoBox" class="video-box">
+          <video id="videoEl" muted playsinline></video>
+          <div id="laserFrame" class="laser-frame"><div class="laser-line"></div></div>
+          <div id="camMsg" class="cam-msg">Iniciando cámara...</div>
+          <div id="scanFlash" class="scan-flash"></div>
+        </div>
+      </div>
+
+      <form id="productForm" class="form-body">
+        <div class="form-title-row">
+          <h2 id="formHeading" class="form-title">Nuevo Producto</h2>
+          <button id="cancelEditBtn" type="button" class="btn-cancel">Cancelar edición</button>
+        </div>
+
+        <div id="noticeBox" class="notice"></div>
+
+        <div class="field">
+          <label for="barcodeInput">Código de Barras</label>
+          <div class="input-wrap">
+            <input id="barcodeInput" class="input mono" type="text" placeholder="Escanea o escribe el código..." autocomplete="off" />
+            <button id="clearBarcodeBtn" type="button" class="clear-x" aria-label="Limpiar código">×</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="nameInput">Nombre del Producto *</label>
+          <input id="nameInput" class="input" type="text" required placeholder="Ej. Aceite Crisol 64oz" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="priceInput" class="price-lbl">Precio de Venta ($) *</label>
+          <input id="priceInput" class="input price" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" />
+        </div>
+
+        <button id="saveBtn" type="submit" class="btn-save">Guardar</button>
+      </form>
+    </section>
+
+    <!-- Lista de Productos -->
+    <section class="card">
+      <div class="list-head">
+        <div class="list-head-row">
+          <span id="listTitle" class="list-title">Productos (0)</span>
+          <button id="clearAllBtn" type="button" class="btn-clear-all" style="display:none;">Vaciar lista</button>
+        </div>
+        <input id="searchInput" class="search-input" type="text" placeholder="Buscar por nombre o código de barras..." />
+      </div>
+      <div id="listItems" class="list-items"></div>
+    </section>
+
+    <!-- Envío de Base de Datos por WhatsApp (al final) -->
+    <section class="wa-card">
+      <div class="wa-top">
+        <div id="waCount" class="wa-count">0 productos guardados</div>
+        <span class="wa-badge">Listo para enviar</span>
+      </div>
+      <button id="shareWaFileBtn" type="button" class="btn-wa" disabled>
+        Enviar Base de Datos por WhatsApp
+      </button>
+      <div class="wa-sub-row">
+        <button id="shareWaTextBtn" type="button" class="btn-wa-sec" disabled>WhatsApp (Texto)</button>
+        <button id="downloadJsonBtn" type="button" class="btn-wa-sec" disabled>Descargar Archivo</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="./zxing.min.js" defer></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = 'ebenezer_captura_productos_v1'
+
+      // Registrar Service Worker para uso 100% offline
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {})
+        })
+      }
+
+      // Botón instalar PWA
+      let deferredPrompt = null
+      const installBtn = document.getElementById('installBtn')
+      const installHelp = document.getElementById('installHelp')
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+      if (isStandalone) installBtn.style.display = 'none'
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault()
+        deferredPrompt = e
+        installBtn.style.display = 'inline-block'
+      })
+      window.addEventListener('appinstalled', () => {
+        deferredPrompt = null
+        installBtn.style.display = 'none'
+        installHelp.classList.remove('show')
+      })
+      installBtn.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt()
+          await deferredPrompt.userChoice
+          deferredPrompt = null
+        } else {
+          installHelp.classList.toggle('show')
+        }
+      })
+
+      // Estado local guardado en el teléfono
+      function loadItems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY)
+          const arr = raw ? JSON.parse(raw) : []
+          return Array.isArray(arr) ? arr : []
+        } catch {
+          return []
+        }
+      }
+      function persistItems(items) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+      }
+
+      let products = loadItems()
+      let editingId = null
+
+      // Elementos DOM
+      const form = document.getElementById('productForm')
+      const formHeading = document.getElementById('formHeading')
+      const cancelEditBtn = document.getElementById('cancelEditBtn')
+      const barcodeInput = document.getElementById('barcodeInput')
+      const clearBarcodeBtn = document.getElementById('clearBarcodeBtn')
+      const nameInput = document.getElementById('nameInput')
+      const priceInput = document.getElementById('priceInput')
+      const saveBtn = document.getElementById('saveBtn')
+      const noticeBox = document.getElementById('noticeBox')
+      const waCount = document.getElementById('waCount')
+      const shareWaFileBtn = document.getElementById('shareWaFileBtn')
+      const shareWaTextBtn = document.getElementById('shareWaTextBtn')
+      const downloadJsonBtn = document.getElementById('downloadJsonBtn')
+      const listTitle = document.getElementById('listTitle')
+      const clearAllBtn = document.getElementById('clearAllBtn')
+      const searchInput = document.getElementById('searchInput')
+      const listItems = document.getElementById('listItems')
+
+      function showNotice(type, text, duplicateItem) {
+        noticeBox.className = 'notice ' + type
+        noticeBox.innerHTML = ''
+        const p = document.createElement('div')
+        p.textContent = text
+        noticeBox.appendChild(p)
+        if (duplicateItem) {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'notice-btn'
+          b.textContent = 'Editar "' + duplicateItem.name + '"'
+          b.addEventListener('click', () => startEdit(duplicateItem.id))
+          noticeBox.appendChild(b)
+        }
+      }
+      function clearNotice() {
+        noticeBox.className = 'notice'
+        noticeBox.innerHTML = ''
+      }
+
+      function findDuplicate(code, ignoreId) {
+        const clean = String(code || '').trim().toLowerCase()
+        if (!clean) return null
+        return products.find((p) => p.id !== ignoreId && String(p.barcode || '').trim().toLowerCase() === clean) || null
+      }
+
+      function syncClearX() {
+        clearBarcodeBtn.style.display = barcodeInput.value ? 'block' : 'none'
+      }
+
+      barcodeInput.addEventListener('input', () => {
+        syncClearX()
+        const dup = findDuplicate(barcodeInput.value, editingId)
+        if (dup) {
+          showNotice('warn', 'Este código ya está guardado: "' + dup.name + '" ($' + Number(dup.salePrice).toLocaleString() + ').', dup)
+        } else {
+          clearNotice()
+        }
+      })
+      barcodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          nameInput.focus()
+        }
+      })
+      clearBarcodeBtn.addEventListener('click', () => {
+        barcodeInput.value = ''
+        syncClearX()
+        clearNotice()
+        barcodeInput.focus()
+      })
+
+      function startEdit(id) {
+        const item = products.find((p) => p.id === id)
+        if (!item) return
+        editingId = item.id
+        barcodeInput.value = item.barcode || ''
+        nameInput.value = item.name || ''
+        priceInput.value = String(item.salePrice ?? '')
+        syncClearX()
+        formHeading.textContent = 'Editando: ' + item.name
+        saveBtn.textContent = 'Guardar Cambios'
+        cancelEditBtn.style.display = 'inline-block'
+        clearNotice()
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+
+      function resetForm() {
+        editingId = null
+        barcodeInput.value = ''
+        nameInput.value = ''
+        priceInput.value = ''
+        syncClearX()
+        formHeading.textContent = 'Nuevo Producto'
+        saveBtn.textContent = 'Guardar'
+        cancelEditBtn.style.display = 'none'
+      }
+
+      cancelEditBtn.addEventListener('click', () => {
+        resetForm()
+        clearNotice()
+      })
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault()
+        const cleanCode = barcodeInput.value.trim()
+        const cleanName = nameInput.value.trim()
+        const numPrice = Number(priceInput.value)
+
+        if (!cleanName) {
+          showNotice('err', 'Escribe el nombre del producto.')
+          return
+        }
+        if (!Number.isFinite(numPrice) || numPrice <= 0) {
+          showNotice('err', 'Escribe un precio de venta válido mayor que 0.')
+          return
+        }
+        const dup = findDuplicate(cleanCode, editingId)
+        if (dup) {
+          showNotice('warn', 'El código "' + cleanCode + '" ya pertenece a "' + dup.name + '".', dup)
+          return
+        }
+
+        if (editingId) {
+          products = products.map((p) =>
+            p.id === editingId
+              ? { ...p, barcode: cleanCode, name: cleanName, salePrice: numPrice, updatedAt: new Date().toISOString() }
+              : p
+          )
+          persistItems(products)
+          showNotice('ok', 'Actualizado: ' + cleanName + ' — $' + numPrice.toLocaleString())
+        } else {
+          const newItem = {
+            id: 'loc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            barcode: cleanCode,
+            name: cleanName,
+            salePrice: numPrice,
+            createdAt: new Date().toISOString(),
+          }
+          products.unshift(newItem)
+          persistItems(products)
+          showNotice('ok', 'Guardado: ' + cleanName + ' — $' + numPrice.toLocaleString())
+        }
+
+        resetForm()
+        renderList()
+      })
+
+      function deleteItem(id) {
+        const item = products.find((p) => p.id === id)
+        if (!item) return
+        if (!confirm('¿Eliminar "' + item.name + '" de la lista?')) return
+        products = products.filter((p) => p.id !== id)
+        persistItems(products)
+        if (editingId === id) resetForm()
+        renderList()
+      }
+
+      clearAllBtn.addEventListener('click', () => {
+        if (products.length === 0) return
+        if (!confirm('¿Vaciar los ' + products.length + ' productos guardados? Asegúrate de haberlos enviado por WhatsApp primero.')) return
+        products = []
+        persistItems(products)
+        resetForm()
+        clearNotice()
+        renderList()
+      })
+
+      searchInput.addEventListener('input', renderList)
+
+      function renderList() {
+        const total = products.length
+        waCount.textContent = total + (total === 1 ? ' producto guardado' : ' productos guardados')
+        listTitle.textContent = 'Productos (' + total + ')'
+        const hasAny = total > 0
+        shareWaFileBtn.disabled = !hasAny
+        shareWaTextBtn.disabled = !hasAny
+        downloadJsonBtn.disabled = !hasAny
+        clearAllBtn.style.display = hasAny ? 'inline-block' : 'none'
+
+        const q = searchInput.value.trim().toLowerCase()
+        const visible = q
+          ? products.filter((p) =>
+              (p.name || '').toLowerCase().includes(q) ||
+              (p.barcode || '').toLowerCase().includes(q)
+            )
+          : products
+
+        listItems.innerHTML = ''
+        if (visible.length === 0) {
+          const empty = document.createElement('div')
+          empty.className = 'empty-state'
+          empty.textContent = total === 0
+            ? 'Escanea un producto o escríbelo arriba para guardarlo.'
+            : 'No se encontró ningún producto con "' + searchInput.value.trim() + '".'
+          listItems.appendChild(empty)
+          return
+        }
+
+        visible.forEach((p) => {
+          const row = document.createElement('div')
+          row.className = 'item-row'
+
+          const info = document.createElement('div')
+          info.className = 'item-info'
+          info.style.cursor = 'pointer'
+          info.title = 'Toca para editar este producto'
+          info.addEventListener('click', () => startEdit(p.id))
+          const nm = document.createElement('div')
+          nm.className = 'item-name'
+          nm.textContent = p.name
+          const cd = document.createElement('span')
+          cd.className = 'item-code' + (p.barcode ? '' : ' empty')
+          cd.textContent = p.barcode ? '║▌ ' + p.barcode : 'Sin código'
+          info.appendChild(nm)
+          info.appendChild(cd)
+
+          const actions = document.createElement('div')
+          actions.className = 'item-actions'
+          const pr = document.createElement('span')
+          pr.className = 'item-price'
+          pr.textContent = '$' + Number(p.salePrice || 0).toLocaleString()
+          const editBtn = document.createElement('button')
+          editBtn.type = 'button'
+          editBtn.className = 'icon-btn'
+          editBtn.textContent = 'Editar'
+          editBtn.addEventListener('click', () => startEdit(p.id))
+          const delBtn = document.createElement('button')
+          delBtn.type = 'button'
+          delBtn.className = 'icon-btn del'
+          delBtn.textContent = '✕'
+          delBtn.addEventListener('click', () => deleteItem(p.id))
+
+          actions.appendChild(pr)
+          actions.appendChild(editBtn)
+          actions.appendChild(delBtn)
+
+          row.appendChild(info)
+          row.appendChild(actions)
+          listItems.appendChild(row)
+        })
+      }
+
+      // Exportación / Envío por WhatsApp
+      function buildExportPayload() {
+        const payload = {
+          app: 'Ebenezer',
+          type: 'productos_captura',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          count: products.length,
+          products: products.map((p) => ({
+            barcode: p.barcode || '',
+            name: p.name || '',
+            salePrice: Number(p.salePrice || 0),
+          })),
+        }
+        const datePart = new Date().toISOString().split('T')[0]
+        const filename = 'ebenezer-productos-' + datePart + '.json'
+        const jsonText = JSON.stringify(payload, null, 2)
+        return { filename, jsonText, payload }
+      }
+
+      function triggerDownload(filename, jsonText) {
+        const blob = new Blob([jsonText], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(url), 1500)
+      }
+
+      shareWaFileBtn.addEventListener('click', async () => {
+        if (products.length === 0) return
+        const { filename, jsonText } = buildExportPayload()
+        const file = new File([jsonText], filename, { type: 'application/json' })
+        const msg = 'Base de datos de productos Ebenezer (' + products.length + ' productos). Impórtalo en Inventario.'
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: 'Productos Ebenezer (' + products.length + ')',
+              text: msg,
+              files: [file],
+            })
+            return
+          } catch (err) {
+            if (err && err.name === 'AbortError') return
+          }
+        }
+
+        // Respaldo: descargar archivo .json para adjuntarlo en WhatsApp
+        triggerDownload(filename, jsonText)
+        showNotice('ok', 'Se descargó "' + filename + '". Adjunta ese archivo en WhatsApp para enviarlo.')
+      })
+
+      shareWaTextBtn.addEventListener('click', () => {
+        if (products.length === 0) return
+        const lines = [
+          '*EBENEZER_PRODUCTOS* (' + products.length + ')',
+          ...products.map((p) => (p.barcode || '') + ' | ' + p.name + ' | ' + Number(p.salePrice || 0)),
+        ]
+        const text = lines.join('\n')
+        window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank')
+      })
+
+      downloadJsonBtn.addEventListener('click', () => {
+        if (products.length === 0) return
+        const { filename, jsonText } = buildExportPayload()
+        triggerDownload(filename, jsonText)
+        showNotice('ok', 'Archivo descargado: ' + filename)
+      })
+
+      // ==================== ESCÁNER DE CÁMARA OFFLINE ====================
+      const videoBox = document.getElementById('videoBox')
+      const videoEl = document.getElementById('videoEl')
+      const laserFrame = document.getElementById('laserFrame')
+      const camMsg = document.getElementById('camMsg')
+      const scanFlash = document.getElementById('scanFlash')
+      const scanDot = document.getElementById('scanDot')
+      const flipCamBtn = document.getElementById('flipCamBtn')
+      const sizeCamBtn = document.getElementById('sizeCamBtn')
+      const toggleCamBtn = document.getElementById('toggleCamBtn')
+
+      let camActive = true
+      let facingMode = 'environment'
+      let streamRef = null
+      let rafId = null
+      let lastScan = { code: '', time: 0 }
+
+      function beep() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext
+          if (!AC) return
+          const ctx = new AC()
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(1180, ctx.currentTime)
+          gain.gain.setValueAtTime(0.12, ctx.currentTime)
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start()
+          osc.stop(ctx.currentTime + 0.14)
+          setTimeout(() => ctx.close().catch(() => {}), 250)
+        } catch {}
+      }
+
+      function onCodeDetected(raw) {
+        const code = String(raw || '').trim()
+        if (!code) return
+        const now = Date.now()
+        if (lastScan.code === code && now - lastScan.time < 1800) return
+        lastScan = { code, time: now }
+
+        beep()
+        scanFlash.textContent = '✓ ' + code
+        scanFlash.classList.add('show')
+        setTimeout(() => scanFlash.classList.remove('show'), 1100)
+
+        barcodeInput.value = code
+        syncClearX()
+        const dup = findDuplicate(code, editingId)
+        if (dup) {
+          showNotice('warn', 'Código ya registrado en tu teléfono: "' + dup.name + '" ($' + Number(dup.salePrice).toLocaleString() + ').', dup)
+        } else {
+          showNotice('ok', 'Código leído: ' + code + '. Escribe el nombre y precio.')
+          setTimeout(() => nameInput.focus(), 80)
+        }
+      }
+
+      function stopCamera() {
+        if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = null
+        }
+        if (streamRef) {
+          streamRef.getTracks().forEach((t) => { try { t.stop() } catch {} })
+          streamRef = null
+        }
+        videoEl.srcObject = null
+        videoEl.classList.remove('show')
+        laserFrame.classList.remove('show')
+        scanDot.classList.remove('on')
+      }
+
+      async function startCamera() {
+        stopCamera()
+        toggleCamBtn.textContent = 'OFF'
+        toggleCamBtn.className = 'sbtn off'
+        camMsg.style.display = 'block'
+        camMsg.innerHTML = 'Abriendo cámara...'
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camMsg.innerHTML = 'Cámara no disponible (requiere abrir por HTTPS).'
+          return
+        }
+
+        try {
+          let stream
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+              audio: false,
+            })
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          }
+
+          if (!camActive) {
+            stream.getTracks().forEach((t) => t.stop())
+            return
+          }
+
+          streamRef = stream
+          videoEl.srcObject = stream
+          await videoEl.play()
+          camMsg.style.display = 'none'
+          videoEl.classList.add('show')
+          laserFrame.classList.add('show')
+          scanDot.classList.add('on')
+
+          // 1. Motor nativo de Android Chrome (100% offline y ultra rápido)
+          if ('BarcodeDetector' in window) {
+            try {
+              let formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+              if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+                const sup = await window.BarcodeDetector.getSupportedFormats()
+                const valid = formats.filter((f) => sup.includes(f))
+                if (valid.length > 0) formats = valid
+              }
+              const detector = new window.BarcodeDetector({ formats })
+              let lastT = 0
+              const loop = async (ts) => {
+                if (!camActive) return
+                if (videoEl.readyState >= 2 && ts - lastT >= 160) {
+                  lastT = ts
+                  try {
+                    const codes = await detector.detect(videoEl)
+                    if (codes && codes.length > 0 && codes[0].rawValue) {
+                      onCodeDetected(codes[0].rawValue)
+                    }
+                  } catch {}
+                }
+                rafId = requestAnimationFrame(loop)
+              }
+              rafId = requestAnimationFrame(loop)
+              return
+            } catch {}
+          }
+
+          // 2. Respaldo offline ZXing local (para iPhone / Safari / Firefox)
+          if (window.ZXing) {
+            const reader = new window.ZXing.BrowserMultiFormatReader()
+            const canvas = document.createElement('canvas')
+            const ctx = canvas.getContext('2d')
+            let lastT = 0
+            const zLoop = (ts) => {
+              if (!camActive) return
+              if (videoEl.readyState >= 2 && ts - lastT >= 260) {
+                lastT = ts
+                try {
+                  canvas.width = videoEl.videoWidth || 640
+                  canvas.height = videoEl.videoHeight || 480
+                  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height)
+                  const img = new Image()
+                  img.onload = () => {
+                    reader.decodeFromImageElement(img).then((res) => {
+                      if (res && res.getText) onCodeDetected(res.getText())
+                    }).catch(() => {})
+                  }
+                  img.src = canvas.toDataURL('image/jpeg', 0.75)
+                } catch {}
+              }
+              rafId = requestAnimationFrame(zLoop)
+            }
+            rafId = requestAnimationFrame(zLoop)
+          }
+        } catch (err) {
+          camMsg.innerHTML = 'No se pudo abrir la cámara.<br /><button type="button" class="cam-retry" id="retryCamBtn">Reintentar</button>'
+          const rb = document.getElementById('retryCamBtn')
+          if (rb) rb.addEventListener('click', startCamera)
+        }
+      }
+
+      toggleCamBtn.addEventListener('click', () => {
+        camActive = !camActive
+        if (camActive) {
+          startCamera()
+        } else {
+          stopCamera()
+          toggleCamBtn.textContent = 'ON'
+          toggleCamBtn.className = 'sbtn on'
+          camMsg.style.display = 'block'
+          camMsg.innerHTML = 'Cámara apagada.<br /><button type="button" class="cam-retry" id="wakeCamBtn">Encender Cámara</button>'
+          const wb = document.getElementById('wakeCamBtn')
+          if (wb) wb.addEventListener('click', () => { camActive = true; startCamera() })
+        }
+      })
+
+      flipCamBtn.addEventListener('click', () => {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment'
+        if (camActive) startCamera()
+      })
+
+      sizeCamBtn.addEventListener('click', () => {
+        const tall = videoBox.classList.toggle('tall')
+        sizeCamBtn.textContent = tall ? '−' : '+'
+      })
+
+      renderList()
+      startCamera()
+    })()
+  </script>
+</body>
+</html>
