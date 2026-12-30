@@ -1502,6 +1502,11 @@ window.__EBENEZER_LUCIDE__ = {
       const invoices = await this.getInvoices();
       return formatSupplier(data, invoices);
     },
+    async updateSupplierProducts(id, products) {
+      const { data, error } = await insforge.database.from("suppliers").update({ products: Array.isArray(products) ? products : [] }).eq("id", id).select().single();
+      if (error) throw new Error(error.message || "Error al guardar cat\xE1logo del proveedor");
+      return data;
+    },
     async deleteSupplier(id) {
       const { error } = await insforge.database.from("suppliers").delete().eq("id", id);
       if (error) throw new Error(error.message || "Error al eliminar el proveedor");
@@ -2108,6 +2113,7 @@ window.__EBENEZER_LUCIDE__ = {
         label: "Carga Productos",
         roles: ["admin", "catalogo"]
       },
+      { id: "supplier_catalog", label: "Cat\xE1logo", roles: ["admin"] },
       { id: "suppliers", label: "Proveedores", roles: ["admin"] },
       { id: "order", label: "Hacer Pedido", roles: ["admin"] },
       { id: "reception", label: "Recibir Mercanc\xEDa", roles: ["admin"] },
@@ -2923,11 +2929,18 @@ window.__EBENEZER_LUCIDE__ = {
         return;
       }
       const cleanedProducts = formData.products.filter((p) => p.name && p.name.trim()).map((p) => ({
+        ...p,
         name: p.name.trim(),
         unit: p.unit || "unidades",
         defaultPrice: parseFloat(p.defaultPrice) || 0
       }));
       const payload = {
+        ...editingSupplier ? {
+          category: editingSupplier.category || "Otros",
+          rnc: editingSupplier.rnc || "",
+          email: editingSupplier.email || "",
+          address: editingSupplier.address || ""
+        } : {},
         ...formData,
         creditDays: String(formData.creditDays || "15"),
         products: cleanedProducts
@@ -14775,6 +14788,1147 @@ window.__EBENEZER_LUCIDE__ = {
     ] });
   }
 
+  // src/components/SupplierCatalogView.jsx
+  var UNIT_OPTIONS = [
+    { value: "caja", label: "Caja" },
+    { value: "saco", label: "Saco" },
+    { value: "fardos", label: "Fardo" },
+    { value: "paquetes", label: "Paquete" },
+    { value: "unidades", label: "Unidad" },
+    { value: "libras", label: "Libra" },
+    { value: "docena", label: "Docena" },
+    { value: "galones", label: "Gal\xF3n" }
+  ];
+  function unitLabel(u) {
+    const low = (u || "caja").toLowerCase();
+    const found = UNIT_OPTIONS.find((o) => o.value === low);
+    if (found) return found.label;
+    if (low === "fardo") return "Fardo";
+    if (low === "paquete") return "Paquete";
+    if (low === "unidad") return "Unidad";
+    if (low === "libra") return "Libra";
+    return u || "Caja";
+  }
+  function normalizeUnitVal(u) {
+    const low = (u || "caja").toLowerCase();
+    if (UNIT_OPTIONS.some((o) => o.value === low)) return low;
+    if (low === "fardo") return "fardos";
+    if (low === "paquete") return "paquetes";
+    if (low === "unidad") return "unidades";
+    if (low === "libra") return "libras";
+    return "caja";
+  }
+  function isProductConfigured(p) {
+    if (!p) return false;
+    if (p.configured) return true;
+    const b = p.box || {};
+    const pk = p.package || {};
+    const un = p.unitLevel || {};
+    return Boolean(
+      Number(b.salePrice) > 0 || Number(b.wholesalePrice) > 0 || b.barcode && b.barcode.trim() || p.hasPackages && (Number(pk.salePrice) > 0 || pk.barcode && pk.barcode.trim()) || p.hasUnits && (Number(un.salePrice) > 0 || un.barcode && un.barcode.trim())
+    );
+  }
+  function fmtMoney(n) {
+    const num = Number(n || 0);
+    return `RD$ ${num.toLocaleString("es-DO", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+  }
+  function detectSuggestions(name, mainUnit) {
+    const out = [];
+    const str = String(name || "");
+    const m3 = str.match(/(\d+)\s*[xX×]\s*(\d+)\s*[xX×]\s*(\d+)/);
+    const m2 = str.match(/(\d+)\s*[xX×/]\s*(\d+)/);
+    if (m3) {
+      const a = parseInt(m3[1], 10);
+      const b = parseInt(m3[2], 10);
+      if (a > 1 && b > 1 && a <= 200 && b <= 500) {
+        out.push({
+          label: `Sugerencia: ${a} paquetes \xD7 ${b} unidades`,
+          hasPackages: true,
+          pkgQty: String(a),
+          hasUnits: true,
+          unitQty: String(b),
+          unitName: "Unidad"
+        });
+      }
+    } else if (m2) {
+      const a = parseInt(m2[1], 10);
+      const b = parseInt(m2[2], 10);
+      if (a > 1 && a <= 200) {
+        if (b === 1) {
+          out.push({
+            label: `Sugerencia: ${a} unidades por ${unitLabel(mainUnit).toLowerCase()}`,
+            hasPackages: false,
+            pkgQty: "",
+            hasUnits: true,
+            unitQty: String(a),
+            unitName: "Unidad"
+          });
+        } else if (b > 1 && b <= 500 && /x|×/i.test(m2[0])) {
+          out.push({
+            label: `Sugerencia: ${a} paquetes \xD7 ${b} unidades`,
+            hasPackages: true,
+            pkgQty: String(a),
+            hasUnits: true,
+            unitQty: String(b),
+            unitName: "Unidad"
+          });
+        } else {
+          out.push({
+            label: `Sugerencia: ${a} unidades por ${unitLabel(mainUnit).toLowerCase()}`,
+            hasPackages: false,
+            pkgQty: "",
+            hasUnits: true,
+            unitQty: String(a),
+            unitName: "Unidad"
+          });
+        }
+      }
+    }
+    const mLb = str.match(/(\d+)\s*(?:lbs?|libras?)\b/i);
+    if (mLb && (mainUnit === "saco" || /arroz|azucar|azúcar/i.test(str))) {
+      const lbs = parseInt(mLb[1], 10);
+      if (lbs > 1) {
+        out.push({
+          label: `Sugerencia: ${lbs} libras por saco`,
+          hasPackages: false,
+          pkgQty: "",
+          hasUnits: true,
+          unitQty: String(lbs),
+          unitName: "Libra"
+        });
+      }
+    }
+    return out;
+  }
+  var EMPTY_FORM = {
+    name: "",
+    unit: "caja",
+    cost: "",
+    boxBarcode: "",
+    boxSalePrice: "",
+    boxWholesalePrice: "",
+    hasPackages: false,
+    pkgLabel: "Paquete",
+    pkgQty: "",
+    pkgBarcode: "",
+    pkgSalePrice: "",
+    pkgWholesalePrice: "",
+    hasUnits: false,
+    unitName: "Unidad",
+    unitQty: "",
+    unitBarcode: "",
+    unitSalePrice: "",
+    unitWholesalePrice: ""
+  };
+  function SupplierCatalogView({ suppliers = [], onRefresh }) {
+    const [supFilter, setSupFilter] = useState("with_products");
+    const [supSearch, setSupSearch] = useState("");
+    const [selectedSupplierId, setSelectedSupplierId] = useState(() => {
+      const firstWithProds = suppliers.find((s) => (s.products || []).length > 0);
+      return firstWithProds?.id || suppliers[0]?.id || "";
+    });
+    const [prodSearch, setProdSearch] = useState("");
+    const [prodFilter, setProdFilter] = useState("all");
+    const [hideCosts, setHideCosts] = useState(false);
+    const [editingIndex, setEditingIndex] = useState(null);
+    const [form, setForm] = useState(EMPTY_FORM);
+    const [scanTarget, setScanTarget] = useState("box");
+    const [showScanner, setShowScanner] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [feedback, setFeedback] = useState(null);
+    const selectedSupplier = useMemo(
+      () => suppliers.find((s) => s.id === selectedSupplierId) || null,
+      [suppliers, selectedSupplierId]
+    );
+    const globalTotals = useMemo(() => {
+      let total = 0;
+      let done = 0;
+      suppliers.forEach((s) => {
+        const ps = s.products || [];
+        total += ps.length;
+        done += ps.filter(isProductConfigured).length;
+      });
+      return { total, done };
+    }, [suppliers]);
+    const filteredSuppliers = useMemo(() => {
+      const q = supSearch.trim().toLowerCase();
+      return suppliers.filter((s) => {
+        const ps = s.products || [];
+        const doneCount = ps.filter(isProductConfigured).length;
+        if (supFilter === "with_products" && ps.length === 0) return false;
+        if (supFilter === "pending" && (ps.length === 0 || doneCount >= ps.length)) return false;
+        if (!q) return true;
+        if ((s.name || "").toLowerCase().includes(q)) return true;
+        return ps.some((p) => (p.name || "").toLowerCase().includes(q));
+      });
+    }, [suppliers, supFilter, supSearch]);
+    const filteredProducts = useMemo(() => {
+      if (!selectedSupplier) return [];
+      const q = prodSearch.trim().toLowerCase();
+      return (selectedSupplier.products || []).map((p, idx) => ({ p, idx })).filter(({ p }) => {
+        const done = isProductConfigured(p);
+        if (prodFilter === "pending" && done) return false;
+        if (prodFilter === "done" && !done) return false;
+        if (!q) return true;
+        const codes = [p.box?.barcode, p.package?.barcode, p.unitLevel?.barcode].filter(Boolean).join(" ").toLowerCase();
+        return (p.name || "").toLowerCase().includes(q) || codes.includes(q);
+      });
+    }, [selectedSupplier, prodSearch, prodFilter]);
+    const openProductEditor = (idx) => {
+      setFeedback(null);
+      setEditingIndex(idx);
+      setScanTarget("box");
+      if (idx === -1) {
+        setForm(EMPTY_FORM);
+        return;
+      }
+      const p = (selectedSupplier?.products || [])[idx];
+      if (!p) return;
+      const b = p.box || {};
+      const pk = p.package || {};
+      const un = p.unitLevel || {};
+      setForm({
+        name: p.name || "",
+        unit: normalizeUnitVal(p.unit),
+        cost: Number(p.defaultPrice || 0) > 0 ? String(p.defaultPrice) : "",
+        boxBarcode: b.barcode || "",
+        boxSalePrice: Number(b.salePrice || 0) > 0 ? String(b.salePrice) : "",
+        boxWholesalePrice: Number(b.wholesalePrice || 0) > 0 ? String(b.wholesalePrice) : "",
+        hasPackages: Boolean(p.hasPackages),
+        pkgLabel: pk.label || "Paquete",
+        pkgQty: Number(pk.qtyPerBox || 0) > 0 ? String(pk.qtyPerBox) : "",
+        pkgBarcode: pk.barcode || "",
+        pkgSalePrice: Number(pk.salePrice || 0) > 0 ? String(pk.salePrice) : "",
+        pkgWholesalePrice: Number(pk.wholesalePrice || 0) > 0 ? String(pk.wholesalePrice) : "",
+        hasUnits: Boolean(p.hasUnits),
+        unitName: un.label || "Unidad",
+        unitQty: Number(un.qtyPerParent || 0) > 0 ? String(un.qtyPerParent) : "",
+        unitBarcode: un.barcode || "",
+        unitSalePrice: Number(un.salePrice || 0) > 0 ? String(un.salePrice) : "",
+        unitWholesalePrice: Number(un.wholesalePrice || 0) > 0 ? String(un.wholesalePrice) : ""
+      });
+    };
+    const findBarcodeConflict = (code) => {
+      const clean = String(code || "").trim().toLowerCase();
+      if (!clean) return null;
+      for (const s of suppliers) {
+        const ps = s.products || [];
+        for (let i = 0; i < ps.length; i++) {
+          if (s.id === selectedSupplierId && i === editingIndex) continue;
+          const p = ps[i];
+          const checks = [
+            { c: p.box?.barcode, lvl: unitLabel(p.unit) },
+            { c: p.hasPackages ? p.package?.barcode : "", lvl: p.package?.label || "Paquete" },
+            { c: p.hasUnits ? p.unitLevel?.barcode : "", lvl: p.unitLevel?.label || "Unidad" }
+          ];
+          for (const ch of checks) {
+            if (ch.c && String(ch.c).trim().toLowerCase() === clean) {
+              return { supplier: s.name, product: p.name, level: ch.lvl };
+            }
+          }
+        }
+      }
+      return null;
+    };
+    const handleBarcodeDetected = (code) => {
+      const clean = String(code || "").trim();
+      if (!clean) return;
+      if (scanTarget === "pkg" && form.hasPackages) {
+        setForm((prev) => ({ ...prev, pkgBarcode: clean }));
+      } else if (scanTarget === "unit" && form.hasUnits) {
+        setForm((prev) => ({ ...prev, unitBarcode: clean }));
+      } else {
+        setForm((prev) => ({ ...prev, boxBarcode: clean }));
+      }
+      const conflict = findBarcodeConflict(clean);
+      if (conflict) {
+        setFeedback({
+          type: "warn",
+          text: `Atenci\xF3n: el c\xF3digo "${clean}" ya pertenece a "${conflict.product}" (${conflict.level} \xB7 ${conflict.supplier}).`
+        });
+      } else {
+        setFeedback({ type: "ok", text: `C\xF3digo le\xEDdo: ${clean}` });
+      }
+    };
+    const baseCost = parseFloat(form.cost) || 0;
+    const pkgQtyNum = parseFloat(form.pkgQty) || 0;
+    const unitQtyNum = parseFloat(form.unitQty) || 0;
+    const pkgCost = form.hasPackages && pkgQtyNum > 0 ? baseCost / pkgQtyNum : 0;
+    const totalUnitsPerBox = form.hasUnits && unitQtyNum > 0 ? form.hasPackages && pkgQtyNum > 0 ? pkgQtyNum * unitQtyNum : unitQtyNum : 0;
+    const unitCost = totalUnitsPerBox > 0 ? baseCost / totalUnitsPerBox : 0;
+    const suggestions = useMemo(
+      () => detectSuggestions(form.name, form.unit),
+      [form.name, form.unit]
+    );
+    const handleSave = async (goNext = false) => {
+      if (!selectedSupplier) return;
+      const cleanName = form.name.trim();
+      if (!cleanName) {
+        setFeedback({ type: "err", text: "Escribe el nombre del producto." });
+        return;
+      }
+      if (form.hasPackages && pkgQtyNum <= 0) {
+        setFeedback({
+          type: "err",
+          text: `Indica cu\xE1ntos paquetes trae cada ${unitLabel(form.unit).toLowerCase()}.`
+        });
+        return;
+      }
+      if (form.hasUnits && unitQtyNum <= 0) {
+        setFeedback({ type: "err", text: "Indica cu\xE1ntas unidades trae el empaque." });
+        return;
+      }
+      const codes = [
+        form.boxBarcode.trim(),
+        form.hasPackages ? form.pkgBarcode.trim() : "",
+        form.hasUnits ? form.unitBarcode.trim() : ""
+      ].filter(Boolean);
+      const seen = /* @__PURE__ */ new Set();
+      for (const c of codes) {
+        const low = c.toLowerCase();
+        if (seen.has(low)) {
+          setFeedback({
+            type: "warn",
+            text: `El c\xF3digo "${c}" est\xE1 repetido en dos niveles del mismo producto.`
+          });
+          return;
+        }
+        seen.add(low);
+        const conflict = findBarcodeConflict(c);
+        if (conflict) {
+          setFeedback({
+            type: "warn",
+            text: `El c\xF3digo "${c}" ya pertenece a "${conflict.product}" (${conflict.level} \xB7 ${conflict.supplier}).`
+          });
+          return;
+        }
+      }
+      const updatedItem = {
+        name: cleanName,
+        unit: form.unit,
+        defaultPrice: baseCost,
+        configured: true,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        box: {
+          label: unitLabel(form.unit),
+          barcode: form.boxBarcode.trim(),
+          salePrice: parseFloat(form.boxSalePrice) || 0,
+          wholesalePrice: parseFloat(form.boxWholesalePrice) || 0
+        },
+        hasPackages: form.hasPackages,
+        package: form.hasPackages ? {
+          label: (form.pkgLabel || "Paquete").trim(),
+          qtyPerBox: pkgQtyNum,
+          cost: Math.round(pkgCost * 100) / 100,
+          barcode: form.pkgBarcode.trim(),
+          salePrice: parseFloat(form.pkgSalePrice) || 0,
+          wholesalePrice: parseFloat(form.pkgWholesalePrice) || 0
+        } : null,
+        hasUnits: form.hasUnits,
+        unitLevel: form.hasUnits ? {
+          label: (form.unitName || "Unidad").trim(),
+          qtyPerParent: unitQtyNum,
+          totalPerBox: totalUnitsPerBox,
+          cost: Math.round(unitCost * 100) / 100,
+          barcode: form.unitBarcode.trim(),
+          salePrice: parseFloat(form.unitSalePrice) || 0,
+          wholesalePrice: parseFloat(form.unitWholesalePrice) || 0
+        } : null
+      };
+      const nextProducts = [...selectedSupplier.products || []];
+      let savedIdx = editingIndex;
+      if (editingIndex === -1) {
+        nextProducts.push(updatedItem);
+        savedIdx = nextProducts.length - 1;
+      } else {
+        nextProducts[editingIndex] = updatedItem;
+      }
+      try {
+        setSaving(true);
+        await api.updateSupplierProducts(selectedSupplier.id, nextProducts);
+        if (onRefresh) await onRefresh();
+        if (goNext) {
+          let nextIdx = -1;
+          for (let i = savedIdx + 1; i < nextProducts.length; i++) {
+            if (!isProductConfigured(nextProducts[i])) {
+              nextIdx = i;
+              break;
+            }
+          }
+          if (nextIdx === -1) {
+            for (let i = 0; i < nextProducts.length; i++) {
+              if (!isProductConfigured(nextProducts[i])) {
+                nextIdx = i;
+                break;
+              }
+            }
+          }
+          if (nextIdx !== -1) {
+            const nextP = nextProducts[nextIdx];
+            setEditingIndex(nextIdx);
+            const b = nextP.box || {};
+            const pk = nextP.package || {};
+            const un = nextP.unitLevel || {};
+            setForm({
+              name: nextP.name || "",
+              unit: normalizeUnitVal(nextP.unit),
+              cost: Number(nextP.defaultPrice || 0) > 0 ? String(nextP.defaultPrice) : "",
+              boxBarcode: b.barcode || "",
+              boxSalePrice: Number(b.salePrice || 0) > 0 ? String(b.salePrice) : "",
+              boxWholesalePrice: Number(b.wholesalePrice || 0) > 0 ? String(b.wholesalePrice) : "",
+              hasPackages: Boolean(nextP.hasPackages),
+              pkgLabel: pk.label || "Paquete",
+              pkgQty: Number(pk.qtyPerBox || 0) > 0 ? String(pk.qtyPerBox) : "",
+              pkgBarcode: pk.barcode || "",
+              pkgSalePrice: Number(pk.salePrice || 0) > 0 ? String(pk.salePrice) : "",
+              pkgWholesalePrice: Number(pk.wholesalePrice || 0) > 0 ? String(pk.wholesalePrice) : "",
+              hasUnits: Boolean(nextP.hasUnits),
+              unitName: un.label || "Unidad",
+              unitQty: Number(un.qtyPerParent || 0) > 0 ? String(un.qtyPerParent) : "",
+              unitBarcode: un.barcode || "",
+              unitSalePrice: Number(un.salePrice || 0) > 0 ? String(un.salePrice) : "",
+              unitWholesalePrice: Number(un.wholesalePrice || 0) > 0 ? String(un.wholesalePrice) : ""
+            });
+            setFeedback({ type: "ok", text: `Guardado "${cleanName}". Editando siguiente pendiente.` });
+            return;
+          }
+          setEditingIndex(null);
+          setFeedback({ type: "ok", text: `\xA1Todos los productos de ${selectedSupplier.name} quedaron listos!` });
+          return;
+        }
+        setEditingIndex(savedIdx);
+        setFeedback({ type: "ok", text: `Guardado correctamente: ${cleanName}` });
+      } catch (err) {
+        setFeedback({ type: "err", text: err.message || "No se pudo guardar." });
+      } finally {
+        setSaving(false);
+      }
+    };
+    const renderMargin = (cost, saleStr, wholesaleStr) => {
+      if (hideCosts || !cost || cost <= 0) return null;
+      const sale = parseFloat(saleStr) || 0;
+      const whole = parseFloat(wholesaleStr) || 0;
+      if (sale <= 0 && whole <= 0) return null;
+      return /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-3 text-xs font-bold mt-2", children: [
+        sale > 0 && /* @__PURE__ */ jsxs("span", { className: sale >= cost ? "text-emerald-700" : "text-rose-600", children: [
+          "Normal: ",
+          sale >= cost ? "+" : "",
+          fmtMoney(sale - cost),
+          " (",
+          ((sale - cost) / cost * 100).toFixed(1),
+          "%)"
+        ] }),
+        whole > 0 && /* @__PURE__ */ jsxs("span", { className: whole >= cost ? "text-emerald-700" : "text-rose-600", children: [
+          "Mayoreo: ",
+          whole >= cost ? "+" : "",
+          fmtMoney(whole - cost),
+          " (",
+          ((whole - cost) / cost * 100).toFixed(1),
+          "%)"
+        ] })
+      ] });
+    };
+    return /* @__PURE__ */ jsxs("div", { className: "space-y-4", children: [
+      /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3", children: [
+        /* @__PURE__ */ jsxs("div", { children: [
+          /* @__PURE__ */ jsx("h2", { className: "text-lg sm:text-xl font-extrabold text-slate-900", children: "Cat\xE1logo por Proveedor (Caja \xB7 Paquete \xB7 Unidad)" }),
+          /* @__PURE__ */ jsxs("p", { className: "text-xs sm:text-sm font-semibold text-slate-500", children: [
+            globalTotals.done,
+            " de ",
+            globalTotals.total,
+            " productos configurados \xB7 No modifica el Inventario"
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 flex-wrap", children: [
+          /* @__PURE__ */ jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: () => setHideCosts((prev) => !prev),
+              className: "flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer",
+              children: [
+                hideCosts ? /* @__PURE__ */ jsx(Eye, { className: "w-4 h-4" }) : /* @__PURE__ */ jsx(EyeOff, { className: "w-4 h-4" }),
+                /* @__PURE__ */ jsx("span", { children: hideCosts ? "Ver costos" : "Ocultar costos" })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxs(
+            "a",
+            {
+              href: "./catalogo/",
+              target: "_blank",
+              rel: "noopener noreferrer",
+              className: "flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold",
+              children: [
+                /* @__PURE__ */ jsx(ExternalLink, { className: "w-4 h-4" }),
+                /* @__PURE__ */ jsx("span", { children: "Abrir App M\xF3vil (/catalogo/)" })
+              ]
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 md:grid-cols-12 gap-4 items-start", children: [
+        /* @__PURE__ */ jsxs("div", { className: "md:col-span-4 bg-white rounded-2xl border border-slate-200 overflow-hidden", children: [
+          /* @__PURE__ */ jsxs("div", { className: "p-3 border-b border-slate-200 space-y-2", children: [
+            /* @__PURE__ */ jsxs("div", { className: "relative", children: [
+              /* @__PURE__ */ jsx(Search, { className: "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "text",
+                  value: supSearch,
+                  onChange: (e) => setSupSearch(e.target.value),
+                  placeholder: "Buscar proveedor o producto...",
+                  className: "w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold"
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsx("div", { className: "flex gap-1.5 flex-wrap", children: [
+              { id: "with_products", label: "Con productos" },
+              { id: "pending", label: "Pendientes" },
+              { id: "all", label: "Todos" }
+            ].map((f) => /* @__PURE__ */ jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => setSupFilter(f.id),
+                className: `px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer ${supFilter === f.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`,
+                children: f.label
+              },
+              f.id
+            )) })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "max-h-[620px] overflow-y-auto divide-y divide-slate-100", children: [
+            filteredSuppliers.map((sup) => {
+              const ps = sup.products || [];
+              const done = ps.filter(isProductConfigured).length;
+              const isSelected = sup.id === selectedSupplierId;
+              return /* @__PURE__ */ jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    setSelectedSupplierId(sup.id);
+                    setEditingIndex(null);
+                    setFeedback(null);
+                    setProdSearch("");
+                  },
+                  className: `w-full text-left px-3.5 py-3 flex items-center justify-between gap-2 transition-colors cursor-pointer ${isSelected ? "bg-blue-50 border-l-4 border-blue-600" : "hover:bg-slate-50"}`,
+                  children: [
+                    /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+                      /* @__PURE__ */ jsx("div", { className: "text-sm font-extrabold text-slate-900 truncate", children: sup.name }),
+                      /* @__PURE__ */ jsx("div", { className: "text-xs text-slate-500 font-semibold truncate", children: sup.phone || sup.contactPerson || "Sin tel\xE9fono" })
+                    ] }),
+                    /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5 shrink-0", children: [
+                      /* @__PURE__ */ jsx(
+                        "span",
+                        {
+                          className: `px-2 py-0.5 rounded-full text-[11px] font-extrabold ${ps.length === 0 ? "bg-slate-100 text-slate-500" : done === ps.length ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`,
+                          children: ps.length === 0 ? "0" : `${done}/${ps.length}`
+                        }
+                      ),
+                      /* @__PURE__ */ jsx(ChevronRight, { className: "w-4 h-4 text-slate-400" })
+                    ] })
+                  ]
+                },
+                sup.id
+              );
+            }),
+            filteredSuppliers.length === 0 && /* @__PURE__ */ jsx("div", { className: "p-6 text-center text-sm text-slate-500 font-semibold", children: "Sin proveedores en este filtro." })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsx("div", { className: "md:col-span-8 space-y-4", children: !selectedSupplier ? /* @__PURE__ */ jsx("div", { className: "bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 font-semibold", children: "Selecciona un proveedor para ver sus productos." }) : editingIndex === null ? /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-2xl border border-slate-200 overflow-hidden", children: [
+          /* @__PURE__ */ jsxs("div", { className: "p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3", children: [
+            /* @__PURE__ */ jsxs("div", { children: [
+              /* @__PURE__ */ jsx("h3", { className: "text-lg font-extrabold text-slate-900", children: selectedSupplier.name }),
+              /* @__PURE__ */ jsxs("p", { className: "text-xs font-semibold text-slate-500", children: [
+                (selectedSupplier.products || []).filter(isProductConfigured).length,
+                " de",
+                " ",
+                (selectedSupplier.products || []).length,
+                " configurados"
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => openProductEditor(-1),
+                className: "flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold cursor-pointer",
+                children: [
+                  /* @__PURE__ */ jsx(Plus, { className: "w-4 h-4" }),
+                  /* @__PURE__ */ jsx("span", { children: "Nuevo Producto" })
+                ]
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "p-3 border-b border-slate-100 flex flex-col sm:flex-row gap-2", children: [
+            /* @__PURE__ */ jsxs("div", { className: "relative flex-1", children: [
+              /* @__PURE__ */ jsx(Search, { className: "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "text",
+                  value: prodSearch,
+                  onChange: (e) => setProdSearch(e.target.value),
+                  placeholder: "Buscar producto o c\xF3digo de barras...",
+                  className: "w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold"
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsx("div", { className: "flex gap-1.5", children: [
+              { id: "all", label: "Todos" },
+              { id: "pending", label: "Pendientes" },
+              { id: "done", label: "Listos" }
+            ].map((f) => /* @__PURE__ */ jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => setProdFilter(f.id),
+                className: `px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${prodFilter === f.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`,
+                children: f.label
+              },
+              f.id
+            )) })
+          ] }),
+          feedback && /* @__PURE__ */ jsx(
+            "div",
+            {
+              className: `mx-4 mt-3 p-3 rounded-xl text-xs font-bold ${feedback.type === "ok" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`,
+              children: feedback.text
+            }
+          ),
+          /* @__PURE__ */ jsxs("div", { className: "divide-y divide-slate-100 max-h-[560px] overflow-y-auto", children: [
+            filteredProducts.map(({ p, idx }) => {
+              const done = isProductConfigured(p);
+              return /* @__PURE__ */ jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => openProductEditor(idx),
+                  className: "w-full text-left p-3.5 hover:bg-blue-50/50 transition-colors cursor-pointer space-y-1.5",
+                  children: [
+                    /* @__PURE__ */ jsxs("div", { className: "flex items-start justify-between gap-2", children: [
+                      /* @__PURE__ */ jsx("span", { className: "text-sm font-extrabold text-slate-900", children: p.name }),
+                      /* @__PURE__ */ jsx(
+                        "span",
+                        {
+                          className: `px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${done ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`,
+                          children: done ? "Listo \u2713" : "Pendiente"
+                        }
+                      )
+                    ] }),
+                    /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-1.5 text-[11px] font-bold", children: [
+                      !hideCosts && Number(p.defaultPrice) > 0 && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200", children: [
+                        "Compra: ",
+                        fmtMoney(p.defaultPrice),
+                        " / ",
+                        unitLabel(p.unit)
+                      ] }),
+                      p.box && (Number(p.box.salePrice) > 0 || Number(p.box.wholesalePrice) > 0) && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200", children: [
+                        unitLabel(p.unit),
+                        ": ",
+                        fmtMoney(p.box.salePrice),
+                        Number(p.box.wholesalePrice) > 0 ? ` \xB7 May ${fmtMoney(p.box.wholesalePrice)}` : ""
+                      ] }),
+                      p.hasPackages && p.package && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200", children: [
+                        p.package.qtyPerBox,
+                        " ",
+                        p.package.label || "Paq",
+                        Number(p.package.salePrice) > 0 ? `: ${fmtMoney(p.package.salePrice)}` : ""
+                      ] }),
+                      p.hasUnits && p.unitLevel && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800", children: [
+                        p.unitLevel.qtyPerParent,
+                        " ",
+                        p.unitLevel.label || "Und",
+                        Number(p.unitLevel.salePrice) > 0 ? `: ${fmtMoney(p.unitLevel.salePrice)}` : ""
+                      ] })
+                    ] })
+                  ]
+                },
+                `${p.name}-${idx}`
+              );
+            }),
+            filteredProducts.length === 0 && /* @__PURE__ */ jsx("div", { className: "p-8 text-center text-sm text-slate-500 font-semibold", children: "No hay productos en este filtro." })
+          ] })
+        ] }) : (
+          /* EDITOR DE PRESENTACIONES */
+          /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4", children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 pb-3", children: [
+              /* @__PURE__ */ jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => {
+                    setEditingIndex(null);
+                    setShowScanner(false);
+                    setFeedback(null);
+                  },
+                  className: "px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700 cursor-pointer",
+                  children: [
+                    "\u2190 Volver a ",
+                    selectedSupplier.name
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setShowScanner((prev) => !prev),
+                  className: `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${showScanner ? "bg-rose-600 text-white" : "bg-slate-900 text-white hover:bg-slate-800"}`,
+                  children: [
+                    /* @__PURE__ */ jsx(Camera, { className: "w-4 h-4" }),
+                    /* @__PURE__ */ jsx("span", { children: showScanner ? "Cerrar C\xE1mara" : "Abrir C\xE1mara" })
+                  ]
+                }
+              )
+            ] }),
+            showScanner && /* @__PURE__ */ jsxs("div", { className: "space-y-2", children: [
+              /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 flex-wrap text-xs font-bold text-slate-700", children: [
+                /* @__PURE__ */ jsx("span", { children: "Escaneando c\xF3digo para:" }),
+                /* @__PURE__ */ jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setScanTarget("box"),
+                    className: `px-2.5 py-1 rounded-lg cursor-pointer ${scanTarget === "box" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`,
+                    children: unitLabel(form.unit)
+                  }
+                ),
+                form.hasPackages && /* @__PURE__ */ jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setScanTarget("pkg"),
+                    className: `px-2.5 py-1 rounded-lg cursor-pointer ${scanTarget === "pkg" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`,
+                    children: form.pkgLabel || "Paquete"
+                  }
+                ),
+                form.hasUnits && /* @__PURE__ */ jsx(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setScanTarget("unit"),
+                    className: `px-2.5 py-1 rounded-lg cursor-pointer ${scanTarget === "unit" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`,
+                    children: form.unitName || "Unidad"
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ jsx(BarcodeScannerWidget, { onScan: handleBarcodeDetected, fullWidth: true })
+            ] }),
+            feedback && /* @__PURE__ */ jsx(
+              "div",
+              {
+                className: `p-3 rounded-xl text-xs font-bold ${feedback.type === "ok" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : feedback.type === "warn" ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-rose-50 text-rose-800 border border-rose-200"}`,
+                children: feedback.text
+              }
+            ),
+            /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-12 gap-3", children: [
+              /* @__PURE__ */ jsxs("div", { className: "sm:col-span-6", children: [
+                /* @__PURE__ */ jsx("label", { className: "block text-xs font-extrabold text-slate-600 uppercase mb-1", children: "Nombre del Producto" }),
+                /* @__PURE__ */ jsx(
+                  "input",
+                  {
+                    type: "text",
+                    value: form.name,
+                    onChange: (e) => setForm({ ...form, name: e.target.value }),
+                    className: "w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold"
+                  }
+                )
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "sm:col-span-3", children: [
+                /* @__PURE__ */ jsx("label", { className: "block text-xs font-extrabold text-slate-600 uppercase mb-1", children: "Empaque Compra" }),
+                /* @__PURE__ */ jsx(
+                  "select",
+                  {
+                    value: form.unit,
+                    onChange: (e) => setForm({ ...form, unit: e.target.value }),
+                    className: "w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold",
+                    children: UNIT_OPTIONS.map((o) => /* @__PURE__ */ jsx("option", { value: o.value, children: o.label }, o.value))
+                  }
+                )
+              ] }),
+              !hideCosts && /* @__PURE__ */ jsxs("div", { className: "sm:col-span-3", children: [
+                /* @__PURE__ */ jsx("label", { className: "block text-xs font-extrabold text-slate-600 uppercase mb-1", children: "Costo Compra (RD$)" }),
+                /* @__PURE__ */ jsx(
+                  "input",
+                  {
+                    type: "number",
+                    step: "0.01",
+                    value: form.cost,
+                    onChange: (e) => setForm({ ...form, cost: e.target.value }),
+                    className: "w-full px-3 py-2.5 bg-amber-50 border border-amber-300 rounded-xl text-sm font-extrabold"
+                  }
+                )
+              ] })
+            ] }),
+            suggestions.length > 0 && /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: suggestions.map((s, idx) => /* @__PURE__ */ jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => setForm((prev) => ({
+                  ...prev,
+                  hasPackages: s.hasPackages,
+                  pkgQty: s.hasPackages ? s.pkgQty : prev.pkgQty,
+                  hasUnits: s.hasUnits,
+                  unitQty: s.hasUnits ? s.unitQty : prev.unitQty,
+                  unitName: s.unitName || prev.unitName
+                })),
+                className: "px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer",
+                children: [
+                  "\u2728 ",
+                  s.label
+                ]
+              },
+              idx
+            )) }),
+            /* @__PURE__ */ jsxs("div", { className: "p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/30 space-y-3", children: [
+              /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 flex-wrap", children: [
+                /* @__PURE__ */ jsxs("span", { className: "text-sm font-extrabold text-slate-900", children: [
+                  "1. Venta por ",
+                  unitLabel(form.unit)
+                ] }),
+                !hideCosts && /* @__PURE__ */ jsxs("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: [
+                  "Costo: ",
+                  fmtMoney(baseCost)
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3", children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "C\xF3digo de Barras" }),
+                  /* @__PURE__ */ jsxs("div", { className: "flex gap-1.5", children: [
+                    /* @__PURE__ */ jsx(
+                      "input",
+                      {
+                        type: "text",
+                        value: form.boxBarcode,
+                        onFocus: () => setScanTarget("box"),
+                        onChange: (e) => setForm({ ...form, boxBarcode: e.target.value }),
+                        placeholder: "C\xF3digo...",
+                        className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold"
+                      }
+                    ),
+                    /* @__PURE__ */ jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => {
+                          setScanTarget("box");
+                          setShowScanner(true);
+                        },
+                        className: "px-2.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer",
+                        children: /* @__PURE__ */ jsx(Camera, { className: "w-4 h-4" })
+                      }
+                    )
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Normal (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.boxSalePrice,
+                      onChange: (e) => setForm({ ...form, boxSalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Mayoreo (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.boxWholesalePrice,
+                      onChange: (e) => setForm({ ...form, boxWholesalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] })
+              ] }),
+              renderMargin(baseCost, form.boxSalePrice, form.boxWholesalePrice)
+            ] }),
+            /* @__PURE__ */ jsxs("label", { className: "flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-300 bg-slate-50 cursor-pointer", children: [
+              /* @__PURE__ */ jsxs("div", { children: [
+                /* @__PURE__ */ jsx("div", { className: "text-sm font-extrabold text-slate-900", children: "\xBFTrae Paquetes / Displays adentro?" }),
+                /* @__PURE__ */ jsxs("div", { className: "text-xs text-slate-500 font-semibold", children: [
+                  "Act\xEDvalo solo si este producto se divide en paquetes dentro de la ",
+                  unitLabel(form.unit).toLowerCase()
+                ] })
+              ] }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: form.hasPackages,
+                  onChange: (e) => setForm({ ...form, hasPackages: e.target.checked }),
+                  className: "w-5 h-5 cursor-pointer"
+                }
+              )
+            ] }),
+            form.hasPackages && /* @__PURE__ */ jsxs("div", { className: "p-4 rounded-2xl border-2 border-blue-300 bg-blue-50/40 space-y-3", children: [
+              /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 flex-wrap", children: [
+                /* @__PURE__ */ jsxs("span", { className: "text-sm font-extrabold text-slate-900", children: [
+                  "2. Venta por ",
+                  form.pkgLabel || "Paquete"
+                ] }),
+                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: pkgQtyNum > 0 ? `Costo/${form.pkgLabel || "Paq"}: ${fmtMoney(pkgCost)}` : "Indica cantidad" })
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Nombre (Paquete / Display)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "text",
+                      value: form.pkgLabel,
+                      onChange: (e) => setForm({ ...form, pkgLabel: e.target.value }),
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsxs("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: [
+                    "\xBFCu\xE1ntos trae cada ",
+                    unitLabel(form.unit).toLowerCase(),
+                    "?"
+                  ] }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "1",
+                      min: "1",
+                      value: form.pkgQty,
+                      onChange: (e) => setForm({ ...form, pkgQty: e.target.value }),
+                      placeholder: "Ej. 24",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3", children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "C\xF3digo de Barras" }),
+                  /* @__PURE__ */ jsxs("div", { className: "flex gap-1.5", children: [
+                    /* @__PURE__ */ jsx(
+                      "input",
+                      {
+                        type: "text",
+                        value: form.pkgBarcode,
+                        onFocus: () => setScanTarget("pkg"),
+                        onChange: (e) => setForm({ ...form, pkgBarcode: e.target.value }),
+                        placeholder: "C\xF3digo...",
+                        className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold"
+                      }
+                    ),
+                    /* @__PURE__ */ jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => {
+                          setScanTarget("pkg");
+                          setShowScanner(true);
+                        },
+                        className: "px-2.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer",
+                        children: /* @__PURE__ */ jsx(Camera, { className: "w-4 h-4" })
+                      }
+                    )
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Normal (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.pkgSalePrice,
+                      onChange: (e) => setForm({ ...form, pkgSalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Mayoreo (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.pkgWholesalePrice,
+                      onChange: (e) => setForm({ ...form, pkgWholesalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] })
+              ] }),
+              renderMargin(pkgCost, form.pkgSalePrice, form.pkgWholesalePrice)
+            ] }),
+            /* @__PURE__ */ jsxs("label", { className: "flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-300 bg-slate-50 cursor-pointer", children: [
+              /* @__PURE__ */ jsxs("div", { children: [
+                /* @__PURE__ */ jsx("div", { className: "text-sm font-extrabold text-slate-900", children: "\xBFSe vende por Unidades / Libras sueltas?" }),
+                /* @__PURE__ */ jsx("div", { className: "text-xs text-slate-500 font-semibold", children: form.hasPackages ? `Unidades dentro de cada ${(form.pkgLabel || "paquete").toLowerCase()}` : `Unidades directas dentro de la ${unitLabel(form.unit).toLowerCase()} (ej. galones, botellas, libras)` })
+              ] }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: form.hasUnits,
+                  onChange: (e) => setForm({ ...form, hasUnits: e.target.checked }),
+                  className: "w-5 h-5 cursor-pointer"
+                }
+              )
+            ] }),
+            form.hasUnits && /* @__PURE__ */ jsxs("div", { className: "p-4 rounded-2xl border-2 border-purple-200 bg-purple-50/50 space-y-3", children: [
+              /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 flex-wrap", children: [
+                /* @__PURE__ */ jsxs("span", { className: "text-sm font-extrabold text-slate-900", children: [
+                  "3. Venta por ",
+                  form.unitName || "Unidad"
+                ] }),
+                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: totalUnitsPerBox > 0 ? `Costo/${form.unitName || "Und"}: ${fmtMoney(unitCost)}` : "Indica cantidad" })
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Nombre (Unidad / Gal\xF3n / Libra)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "text",
+                      value: form.unitName,
+                      onChange: (e) => setForm({ ...form, unitName: e.target.value }),
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: form.hasPackages ? `\xBFCu\xE1ntas trae cada ${(form.pkgLabel || "paquete").toLowerCase()}?` : `\xBFCu\xE1ntas trae cada ${unitLabel(form.unit).toLowerCase()}?` }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      min: "1",
+                      value: form.unitQty,
+                      onChange: (e) => setForm({ ...form, unitQty: e.target.value }),
+                      placeholder: "Ej. 48",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] })
+              ] }),
+              form.hasPackages && totalUnitsPerBox > 0 && /* @__PURE__ */ jsxs("div", { className: "text-xs font-bold text-purple-900", children: [
+                "Total por ",
+                unitLabel(form.unit).toLowerCase(),
+                ":",
+                " ",
+                totalUnitsPerBox.toLocaleString("es-DO"),
+                " ",
+                (form.unitName || "unidades").toLowerCase(),
+                "(s)"
+              ] }),
+              /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3", children: [
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "C\xF3digo de Barras" }),
+                  /* @__PURE__ */ jsxs("div", { className: "flex gap-1.5", children: [
+                    /* @__PURE__ */ jsx(
+                      "input",
+                      {
+                        type: "text",
+                        value: form.unitBarcode,
+                        onFocus: () => setScanTarget("unit"),
+                        onChange: (e) => setForm({ ...form, unitBarcode: e.target.value }),
+                        placeholder: "C\xF3digo...",
+                        className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold"
+                      }
+                    ),
+                    /* @__PURE__ */ jsx(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => {
+                          setScanTarget("unit");
+                          setShowScanner(true);
+                        },
+                        className: "px-2.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer",
+                        children: /* @__PURE__ */ jsx(Camera, { className: "w-4 h-4" })
+                      }
+                    )
+                  ] })
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Normal (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.unitSalePrice,
+                      onChange: (e) => setForm({ ...form, unitSalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs("div", { children: [
+                  /* @__PURE__ */ jsx("label", { className: "block text-[11px] font-extrabold text-slate-600 uppercase mb-1", children: "Precio Mayoreo (RD$)" }),
+                  /* @__PURE__ */ jsx(
+                    "input",
+                    {
+                      type: "number",
+                      step: "0.01",
+                      value: form.unitWholesalePrice,
+                      onChange: (e) => setForm({ ...form, unitWholesalePrice: e.target.value }),
+                      placeholder: "0.00",
+                      className: "w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-extrabold"
+                    }
+                  )
+                ] })
+              ] }),
+              renderMargin(unitCost, form.unitSalePrice, form.unitWholesalePrice)
+            ] }),
+            /* @__PURE__ */ jsxs("div", { className: "flex flex-col sm:flex-row gap-2.5 pt-2", children: [
+              /* @__PURE__ */ jsxs(
+                "button",
+                {
+                  type: "button",
+                  disabled: saving,
+                  onClick: () => handleSave(false),
+                  className: "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold cursor-pointer disabled:opacity-50",
+                  children: [
+                    /* @__PURE__ */ jsx(Check, { className: "w-4 h-4" }),
+                    /* @__PURE__ */ jsx("span", { children: saving ? "Guardando..." : "Guardar" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsx(
+                "button",
+                {
+                  type: "button",
+                  disabled: saving,
+                  onClick: () => handleSave(true),
+                  className: "flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold cursor-pointer disabled:opacity-50",
+                  children: "Guardar y Siguiente \u2192"
+                }
+              )
+            ] })
+          ] })
+        ) })
+      ] })
+    ] });
+  }
+
   // src/App.jsx
   function App() {
     const [isAuthenticated, setIsAuthenticated] = useState(
@@ -15265,6 +16419,13 @@ window.__EBENEZER_LUCIDE__ = {
               {
                 products,
                 currentUser,
+                onRefresh: loadAllData
+              }
+            ),
+            activeTab === "supplier_catalog" && /* @__PURE__ */ jsx(
+              SupplierCatalogView,
+              {
+                suppliers,
                 onRefresh: loadAllData
               }
             ),

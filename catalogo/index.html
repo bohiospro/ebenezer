@@ -1,0 +1,1839 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ebenezer — Catálogo por Proveedor</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Catálogo" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding-bottom: 40px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(15,23,42,.22);
+    }
+    .brand-title { font-size: 17px; font-weight: 800; line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: #94a3b8; font-weight: 600; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+    .sync-dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: #34d399; }
+    .sync-dot.off { background: #f59e0b; }
+    .sync-dot.err { background: #f43f5e; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .tbtn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tbtn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .tbtn.warn { background: #d97706; border-color: #d97706; color: #fff; }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(15,23,42,.05);
+    }
+    .card-pad { padding: 14px; }
+    .search-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      color: #0f172a;
+      outline: none;
+    }
+    .search-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .chip.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+
+    /* Supplier cards */
+    .sup-row {
+      padding: 13px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .sup-row:last-child { border-bottom: none; }
+    .sup-row:active { background: #f8fafc; }
+    .sup-name { font-size: 15px; font-weight: 800; color: #0f172a; }
+    .sup-meta { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fef3c7; color: #92400e; }
+    .badge.muted { background: #f1f5f9; color: #64748b; }
+    .badge.blue { background: #dbeafe; color: #1d4ed8; }
+    .bar-bg { height: 5px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 6px; width: 140px; max-width: 100%; }
+    .bar-fill { height: 100%; background: #16a34a; border-radius: 999px; transition: width .2s; }
+
+    /* Product rows */
+    .prod-row {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .prod-row:last-child { border-bottom: none; }
+    .prod-row:active { background: #eff6ff; }
+    .prod-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .prod-name { font-size: 14px; font-weight: 800; color: #0f172a; line-height: 1.25; }
+    .prod-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+    .pill.price { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .pill.pkg { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+    .pill.unit { background: #faf5ff; color: #6b21a8; border-color: #e9d5ff; }
+    .pill.cost { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .pill.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+
+    /* Header bar inside subviews */
+    .subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .back-btn {
+      background: #fff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .add-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Scanner */
+    .scanner-wrap { background: #0f172a; color: #fff; }
+    .scanner-head {
+      padding: 8px 12px;
+      background: rgba(2,6,23,.7);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .scanner-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #64748b; margin-right: 6px; }
+    .scanner-dot.on { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .scanner-btns { display: flex; gap: 5px; }
+    .sbtn { background: #1e293b; color: #e2e8f0; border: none; border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .sbtn.off { background: #dc2626; color: #fff; }
+    .sbtn.on { background: #059669; color: #fff; }
+    .video-box {
+      position: relative;
+      height: 120px;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: height .2s;
+    }
+    .video-box.tall { height: 205px; }
+    .video-box.hidden { display: none; }
+    .video-box video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .video-box video.show { display: block; }
+    .laser-frame {
+      position: absolute;
+      width: 82%;
+      height: 48px;
+      border: 2px solid rgba(52,211,153,.85);
+      border-radius: 10px;
+      pointer-events: none;
+      display: none;
+    }
+    .laser-frame.show { display: block; }
+    .laser-line { position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: #f43f5e; }
+    .cam-msg { text-align: center; padding: 10px; font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    .scan-flash {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      background: #059669;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      text-align: center;
+      display: none;
+    }
+    .scan-flash.show { display: block; }
+    .target-bar {
+      padding: 8px 12px;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+    .target-pill {
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .target-pill.active { background: #10b981; border-color: #10b981; color: #022c22; }
+    .target-pill:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* Editor form */
+    .field { margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      margin-bottom: 4px;
+    }
+    .input, .select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: #2563eb; background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .barcode-row { display: flex; gap: 6px; align-items: center; }
+    .barcode-row .input { flex: 1; min-width: 0; }
+    .scan-focus-btn {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .scan-focus-btn.active { background: #059669; }
+
+    /* Level Blocks */
+    .level-box {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px;
+      background: #fff;
+      margin-top: 10px;
+    }
+    .level-box.box-lvl { border-color: #93c5fd; background: #f8fbff; }
+    .level-box.pkg-lvl { border-color: #a5b4fc; background: #f8faff; }
+    .level-box.unit-lvl { border-color: #d8b4fe; background: #fcfaff; }
+    .level-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .level-title { font-size: 14px; font-weight: 900; color: #0f172a; }
+    .cost-chip {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .margin-row {
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .margin-pos { color: #059669; }
+    .margin-neg { color: #dc2626; }
+
+    /* Toggle switches */
+    .switch-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      margin-top: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-card.on { border-color: #2563eb; background: #eff6ff; }
+    .switch-card.on-unit { border-color: #9333ea; background: #faf5ff; }
+    .switch-label { font-size: 14px; font-weight: 800; color: #0f172a; }
+    .switch-sub { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 2px; }
+    .switch-input { width: 22px; height: 22px; accent-color: #2563eb; cursor: pointer; shrink: 0; }
+
+    .suggest-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .suggest-btn {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .btn-save {
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-next {
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: #059669;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-save:disabled, .btn-next:disabled { opacity: .5; cursor: not-allowed; }
+
+    .notice {
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      margin-bottom: 10px;
+    }
+    .notice.ok { display: block; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .notice.warn { display: block; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .notice.err { display: block; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+
+    .install-help {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 13px;
+      color: #1e3a8a;
+      line-height: 1.45;
+    }
+    .install-help.show { display: block; }
+    .empty { padding: 28px 16px; text-align: center; color: #64748b; font-size: 14px; font-weight: 600; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="brand-title">Ebenezer · Catálogo</div>
+      <div class="brand-sub">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncText">Conectando...</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="tbtn" id="toggleCostBtn">Ocultar costos</button>
+      <button type="button" class="tbtn warn hidden" id="syncPendingBtn">Subir (0)</button>
+      <button type="button" class="tbtn primary" id="installBtn">Instalar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="install-help" id="installHelp">
+      <b>Instalar en tu teléfono:</b><br />
+      • <b>Android (Chrome):</b> Menú (⋮) → <b>"Instalar aplicación"</b> o <b>"Agregar a pantalla principal"</b>.<br />
+      • <b>iPhone (Safari):</b> Botón Compartir → <b>"Agregar a inicio"</b>.
+    </div>
+
+    <div class="notice" id="globalNotice"></div>
+
+    <!-- VISTA 1: PROVEEDORES -->
+    <section id="viewSuppliers">
+      <div class="card card-pad">
+        <input type="search" id="globalSearch" class="search-input" placeholder="Buscar proveedor, producto o código de barras..." />
+        <div class="chips" id="supFilterChips">
+          <button type="button" class="chip active" data-filter="with_products">Con productos</button>
+          <button type="button" class="chip" data-filter="pending">Pendientes</button>
+          <button type="button" class="chip" data-filter="all">Todos</button>
+        </div>
+        <div id="globalStats" style="margin-top:10px;font-size:12px;font-weight:700;color:#475569;"></div>
+      </div>
+
+      <!-- Resultados rápidos de productos cuando se busca -->
+      <div class="card hidden" id="quickSearchCard" style="margin-top:12px;">
+        <div style="padding:10px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:800;color:#334155;" id="quickSearchTitle"></div>
+        <div id="quickSearchResults"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div id="supplierList"><div class="empty">Cargando proveedores...</div></div>
+      </div>
+
+      <div class="card card-pad" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="font-size:12px;color:#475569;font-weight:700;">
+          Respaldo manual (opcional)
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="tbtn" id="refreshCloudBtn">Recargar nube</button>
+          <button type="button" class="tbtn primary" id="exportJsonBtn">Descargar JSON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: PRODUCTOS DEL PROVEEDOR -->
+    <section id="viewProducts" class="hidden">
+      <div class="subhead">
+        <button type="button" class="back-btn" id="backToSuppliersBtn">← Proveedores</button>
+        <button type="button" class="add-btn" id="addProductBtn">+ Nuevo Producto</button>
+      </div>
+
+      <div class="card card-pad" style="margin-top:10px;">
+        <div style="font-size:17px;font-weight:900;color:#0f172a;" id="supHeaderName"></div>
+        <div style="font-size:12px;font-weight:700;color:#64748b;margin-top:2px;" id="supHeaderMeta"></div>
+        <input type="search" id="prodSearch" class="search-input" style="margin-top:10px;" placeholder="Filtrar productos de este proveedor..." />
+        <div class="chips" id="prodFilterChips">
+          <button type="button" class="chip active" data-pfilter="all">Todos</button>
+          <button type="button" class="chip" data-pfilter="pending">Pendientes</button>
+          <button type="button" class="chip" data-pfilter="done">Listos</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px;">
+        <div id="productList"></div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: EDITOR DE PRESENTACIONES (CAJA / PAQUETE / UNIDAD) -->
+    <section id="viewEditor" class="hidden">
+      <div class="subhead">
+        <button type="button" class="back-btn" id="backToProductsBtn">← Volver al proveedor</button>
+        <span class="badge blue" id="editorSupBadge"></span>
+      </div>
+
+      <!-- ESCÁNER DE CÁMARA -->
+      <div class="card scanner-wrap" style="margin-top:10px;">
+        <div class="scanner-head">
+          <div><span class="scanner-dot" id="scanDot"></span><span id="scanLabel">Lector de Códigos</span></div>
+          <div class="scanner-btns">
+            <button type="button" class="sbtn" id="flipCamBtn" title="Cambiar cámara">🔄</button>
+            <button type="button" class="sbtn" id="sizeCamBtn" title="Tamaño">+</button>
+            <button type="button" class="sbtn on" id="toggleCamBtn">Encender</button>
+          </div>
+        </div>
+        <div class="video-box hidden" id="videoBox">
+          <video id="scannerVideo" playsinline muted autoplay></video>
+          <div class="laser-frame" id="laserFrame"><div class="laser-line"></div></div>
+          <div class="cam-msg" id="camMsg">Toca "Encender" para leer códigos con la cámara</div>
+          <div class="scan-flash" id="scanFlash"></div>
+        </div>
+        <div class="target-bar">
+          <span>Leer para:</span>
+          <button type="button" class="target-pill active" id="targetBoxBtn" data-target="box">Caja / Mayor</button>
+          <button type="button" class="target-pill" id="targetPkgBtn" data-target="pkg" disabled>Paquete</button>
+          <button type="button" class="target-pill" id="targetUnitBtn" data-target="unit" disabled>Unidad</button>
+        </div>
+      </div>
+
+      <form class="card card-pad" id="editorForm" style="margin-top:10px;">
+        <div class="notice" id="editorNotice"></div>
+
+        <div class="field">
+          <label for="edName">Nombre del Producto</label>
+          <input type="text" id="edName" class="input" required placeholder="Ej. Criollito Doña Gallina 24x48" />
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="edMainUnit">Empaque de Compra</label>
+            <select id="edMainUnit" class="select">
+              <option value="caja">Caja</option>
+              <option value="saco">Saco</option>
+              <option value="fardos">Fardo</option>
+              <option value="paquetes">Paquete</option>
+              <option value="unidades">Unidad</option>
+              <option value="libras">Libra</option>
+              <option value="docena">Docena</option>
+              <option value="galones">Galón</option>
+            </select>
+          </div>
+          <div class="field" id="edCostWrap">
+            <label for="edCost">Costo de Compra (RD$)</label>
+            <input type="number" id="edCost" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+          </div>
+        </div>
+
+        <!-- Sugerencia automática si el nombre tiene ej. 24x48 o 12/1 -->
+        <div class="suggest-bar hidden" id="suggestBar"></div>
+
+        <!-- NIVEL 1: EMPAQUE PRINCIPAL (CAJA / SACO / FARDO) -->
+        <div class="level-box box-lvl">
+          <div class="level-head">
+            <div class="level-title" id="boxLevelTitle">1. Venta por Caja</div>
+            <span class="cost-chip" id="boxCostChip">Costo: RD$ 0.00</span>
+          </div>
+          <div class="field">
+            <label for="boxBarcode">Código de Barras (Caja / Mayor)</label>
+            <div class="barcode-row">
+              <input type="text" id="boxBarcode" class="input mono" placeholder="Escanea o escribe el código" autocomplete="off" />
+              <button type="button" class="scan-focus-btn" data-scan-target="box">📷 Leer</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="boxSalePrice">Precio Normal (RD$)</label>
+              <input type="number" id="boxSalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+            <div class="field">
+              <label for="boxWholesalePrice">Precio Mayoreo (RD$)</label>
+              <input type="number" id="boxWholesalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+          </div>
+          <div class="margin-row" id="boxMarginRow"></div>
+        </div>
+
+        <!-- SWITCH PAQUETES -->
+        <label class="switch-card" id="pkgSwitchCard">
+          <div>
+            <div class="switch-label">¿Trae Paquetes / Displays adentro?</div>
+            <div class="switch-sub">Actívalo si vendes por paquete (ej. 24 paquetes por caja)</div>
+          </div>
+          <input type="checkbox" id="hasPackages" class="switch-input" />
+        </label>
+
+        <!-- NIVEL 2: PAQUETE -->
+        <div class="level-box pkg-lvl hidden" id="pkgSection">
+          <div class="level-head">
+            <div class="level-title">2. Venta por Paquete</div>
+            <span class="cost-chip" id="pkgCostChip">Costo: RD$ 0.00</span>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="pkgLabel">Nombre del empaque</label>
+              <input type="text" id="pkgLabel" class="input" value="Paquete" placeholder="Paquete, Display..." />
+            </div>
+            <div class="field">
+              <label for="pkgQty" id="pkgQtyLabel">¿Cuántos trae la caja?</label>
+              <input type="number" id="pkgQty" class="input" step="1" min="1" inputmode="numeric" placeholder="Ej. 24" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="pkgBarcode">Código de Barras (Paquete)</label>
+            <div class="barcode-row">
+              <input type="text" id="pkgBarcode" class="input mono" placeholder="Escanea código del paquete" autocomplete="off" />
+              <button type="button" class="scan-focus-btn" data-scan-target="pkg">📷 Leer</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="pkgSalePrice">Precio Normal (RD$)</label>
+              <input type="number" id="pkgSalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+            <div class="field">
+              <label for="pkgWholesalePrice">Precio Mayoreo (RD$)</label>
+              <input type="number" id="pkgWholesalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+          </div>
+          <div class="margin-row" id="pkgMarginRow"></div>
+        </div>
+
+        <!-- SWITCH UNIDADES -->
+        <label class="switch-card" id="unitSwitchCard">
+          <div>
+            <div class="switch-label">¿Se vende por Unidades / Libras sueltas?</div>
+            <div class="switch-sub" id="unitSwitchSub">Actívalo si detallas galones, botellas, sobres o libras</div>
+          </div>
+          <input type="checkbox" id="hasUnits" class="switch-input" />
+        </label>
+
+        <!-- NIVEL 3: UNIDAD -->
+        <div class="level-box unit-lvl hidden" id="unitSection">
+          <div class="level-head">
+            <div class="level-title">3. Venta por Unidad / Detalle</div>
+            <span class="cost-chip" id="unitCostChip">Costo: RD$ 0.00</span>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="unitLabel">Nombre del detalle</label>
+              <input type="text" id="unitLabel" class="input" value="Unidad" placeholder="Unidad, Galón, Libra..." />
+            </div>
+            <div class="field">
+              <label for="unitQty" id="unitQtyLabel">¿Cuántas unidades trae la caja?</label>
+              <input type="number" id="unitQty" class="input" step="0.01" min="1" inputmode="decimal" placeholder="Ej. 48" />
+            </div>
+          </div>
+          <div id="unitTotalHint" style="font-size:11px;font-weight:700;color:#6b21a8;margin:-4px 0 8px;"></div>
+          <div class="field">
+            <label for="unitBarcode">Código de Barras (Unidad)</label>
+            <div class="barcode-row">
+              <input type="text" id="unitBarcode" class="input mono" placeholder="Escanea código de la unidad" autocomplete="off" />
+              <button type="button" class="scan-focus-btn" data-scan-target="unit">📷 Leer</button>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="unitSalePrice">Precio Normal (RD$)</label>
+              <input type="number" id="unitSalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+            <div class="field">
+              <label for="unitWholesalePrice">Precio Mayoreo (RD$)</label>
+              <input type="number" id="unitWholesalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </div>
+          </div>
+          <div class="margin-row" id="unitMarginRow"></div>
+        </div>
+
+        <div class="actions-row">
+          <button type="submit" class="btn-save" id="saveProdBtn">Guardar</button>
+          <button type="button" class="btn-next" id="saveNextBtn">Guardar y Siguiente →</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="../captura/zxing.min.js"></script>
+  <script>
+    (function () {
+      const SUPABASE_URL = 'https://idpwwrmofbideafhzvzx.supabase.co'
+      const SUPABASE_KEY = 'sb_publishable_l6T506F2z0fz-K4D6e9MJg_lUYnAYkh'
+      const CACHE_KEY = 'ebenezer_catalogo_suppliers_v1'
+      const PENDING_KEY = 'ebenezer_catalogo_pending_v1'
+      const HIDE_COST_KEY = 'ebenezer_catalogo_hide_cost_v1'
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {})
+        })
+      }
+
+      // PWA Install
+      let deferredPrompt = null
+      const installBtn = document.getElementById('installBtn')
+      const installHelp = document.getElementById('installHelp')
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+      if (isStandalone) installBtn.classList.add('hidden')
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault()
+        deferredPrompt = e
+        installBtn.classList.remove('hidden')
+      })
+      installBtn.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          deferredPrompt.prompt()
+          await deferredPrompt.userChoice
+          deferredPrompt = null
+        } else {
+          installHelp.classList.toggle('show')
+        }
+      })
+
+      // State
+      let suppliers = []
+      let pendingSupplierIds = new Set()
+      let hideCosts = localStorage.getItem(HIDE_COST_KEY) === 'true'
+      let supFilter = 'with_products'
+      let prodFilter = 'all'
+      let activeSupplierId = null
+      let activeProdIndex = -1 // -1 = creating new product
+      let scanTarget = 'box' // 'box' | 'pkg' | 'unit'
+
+      // DOM refs
+      const syncDot = document.getElementById('syncDot')
+      const syncText = document.getElementById('syncText')
+      const toggleCostBtn = document.getElementById('toggleCostBtn')
+      const syncPendingBtn = document.getElementById('syncPendingBtn')
+      const globalNotice = document.getElementById('globalNotice')
+
+      const viewSuppliers = document.getElementById('viewSuppliers')
+      const viewProducts = document.getElementById('viewProducts')
+      const viewEditor = document.getElementById('viewEditor')
+
+      const globalSearch = document.getElementById('globalSearch')
+      const globalStats = document.getElementById('globalStats')
+      const quickSearchCard = document.getElementById('quickSearchCard')
+      const quickSearchTitle = document.getElementById('quickSearchTitle')
+      const quickSearchResults = document.getElementById('quickSearchResults')
+      const supplierList = document.getElementById('supplierList')
+
+      const supHeaderName = document.getElementById('supHeaderName')
+      const supHeaderMeta = document.getElementById('supHeaderMeta')
+      const prodSearch = document.getElementById('prodSearch')
+      const productList = document.getElementById('productList')
+
+      const editorSupBadge = document.getElementById('editorSupBadge')
+      const editorNotice = document.getElementById('editorNotice')
+      const editorForm = document.getElementById('editorForm')
+      const edName = document.getElementById('edName')
+      const edMainUnit = document.getElementById('edMainUnit')
+      const edCost = document.getElementById('edCost')
+      const edCostWrap = document.getElementById('edCostWrap')
+      const suggestBar = document.getElementById('suggestBar')
+
+      const boxLevelTitle = document.getElementById('boxLevelTitle')
+      const boxCostChip = document.getElementById('boxCostChip')
+      const boxBarcode = document.getElementById('boxBarcode')
+      const boxSalePrice = document.getElementById('boxSalePrice')
+      const boxWholesalePrice = document.getElementById('boxWholesalePrice')
+      const boxMarginRow = document.getElementById('boxMarginRow')
+
+      const hasPackages = document.getElementById('hasPackages')
+      const pkgSwitchCard = document.getElementById('pkgSwitchCard')
+      const pkgSection = document.getElementById('pkgSection')
+      const pkgCostChip = document.getElementById('pkgCostChip')
+      const pkgLabel = document.getElementById('pkgLabel')
+      const pkgQtyLabel = document.getElementById('pkgQtyLabel')
+      const pkgQty = document.getElementById('pkgQty')
+      const pkgBarcode = document.getElementById('pkgBarcode')
+      const pkgSalePrice = document.getElementById('pkgSalePrice')
+      const pkgWholesalePrice = document.getElementById('pkgWholesalePrice')
+      const pkgMarginRow = document.getElementById('pkgMarginRow')
+
+      const hasUnits = document.getElementById('hasUnits')
+      const unitSwitchCard = document.getElementById('unitSwitchCard')
+      const unitSection = document.getElementById('unitSection')
+      const unitCostChip = document.getElementById('unitCostChip')
+      const unitLabel = document.getElementById('unitLabel')
+      const unitQtyLabel = document.getElementById('unitQtyLabel')
+      const unitQty = document.getElementById('unitQty')
+      const unitTotalHint = document.getElementById('unitTotalHint')
+      const unitBarcode = document.getElementById('unitBarcode')
+      const unitSalePrice = document.getElementById('unitSalePrice')
+      const unitWholesalePrice = document.getElementById('unitWholesalePrice')
+      const unitMarginRow = document.getElementById('unitMarginRow')
+
+      const targetBoxBtn = document.getElementById('targetBoxBtn')
+      const targetPkgBtn = document.getElementById('targetPkgBtn')
+      const targetUnitBtn = document.getElementById('targetUnitBtn')
+
+      const saveProdBtn = document.getElementById('saveProdBtn')
+      const saveNextBtn = document.getElementById('saveNextBtn')
+
+      function fmtMoney(n) {
+        const num = Number(n || 0)
+        return 'RD$ ' + num.toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      }
+
+      function unitDisplay(u) {
+        const map = {
+          caja: 'Caja',
+          saco: 'Saco',
+          fardos: 'Fardo',
+          fardo: 'Fardo',
+          paquetes: 'Paquete',
+          paquete: 'Paquete',
+          unidades: 'Unidad',
+          unidad: 'Unidad',
+          libras: 'Libra',
+          libra: 'Libra',
+          docena: 'Docena',
+          galones: 'Galón',
+        }
+        return map[(u || 'caja').toLowerCase()] || (u || 'Caja')
+      }
+
+      function isConfigured(p) {
+        if (!p) return false
+        if (p.configured) return true
+        const b = p.box || {}
+        const pk = p.package || {}
+        const un = p.unitLevel || {}
+        return Boolean(
+          Number(b.salePrice) > 0 ||
+          Number(b.wholesalePrice) > 0 ||
+          (b.barcode && b.barcode.trim()) ||
+          (p.hasPackages && (Number(pk.salePrice) > 0 || (pk.barcode && pk.barcode.trim()))) ||
+          (p.hasUnits && (Number(un.salePrice) > 0 || (un.barcode && un.barcode.trim())))
+        )
+      }
+
+      function setSyncState(state, text) {
+        syncDot.className = 'sync-dot' + (state === 'off' ? ' off' : state === 'err' ? ' err' : '')
+        syncText.textContent = text
+      }
+
+      function saveCache() {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(suppliers))
+          localStorage.setItem(PENDING_KEY, JSON.stringify(Array.from(pendingSupplierIds)))
+        } catch {}
+        updatePendingBadge()
+      }
+
+      function loadCache() {
+        try {
+          const raw = localStorage.getItem(CACHE_KEY)
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) suppliers = parsed
+          }
+          const pend = localStorage.getItem(PENDING_KEY)
+          if (pend) {
+            const arr = JSON.parse(pend)
+            if (Array.isArray(arr)) pendingSupplierIds = new Set(arr)
+          }
+        } catch {}
+        updatePendingBadge()
+      }
+
+      function updatePendingBadge() {
+        const c = pendingSupplierIds.size
+        if (c > 0) {
+          syncPendingBtn.textContent = 'Subir (' + c + ')'
+          syncPendingBtn.classList.remove('hidden')
+        } else {
+          syncPendingBtn.classList.add('hidden')
+        }
+      }
+
+      function applyCostVisibility() {
+        toggleCostBtn.textContent = hideCosts ? 'Ver costos' : 'Ocultar costos'
+        edCostWrap.classList.toggle('hidden', hideCosts)
+        boxCostChip.classList.toggle('hidden', hideCosts)
+        pkgCostChip.classList.toggle('hidden', hideCosts)
+        unitCostChip.classList.toggle('hidden', hideCosts)
+        boxMarginRow.classList.toggle('hidden', hideCosts)
+        pkgMarginRow.classList.toggle('hidden', hideCosts)
+        unitMarginRow.classList.toggle('hidden', hideCosts)
+      }
+
+      toggleCostBtn.addEventListener('click', () => {
+        hideCosts = !hideCosts
+        localStorage.setItem(HIDE_COST_KEY, String(hideCosts))
+        applyCostVisibility()
+        if (!viewSuppliers.classList.contains('hidden')) renderSuppliers()
+        if (!viewProducts.classList.contains('hidden')) renderProducts()
+      })
+
+      function showNotice(el, type, text) {
+        el.className = 'notice ' + type
+        el.textContent = text
+      }
+      function clearNotice(el) {
+        el.className = 'notice'
+        el.textContent = ''
+      }
+
+      async function fetchFromSupabase() {
+        setSyncState('off', 'Actualizando...')
+        try {
+          const res = await fetch(
+            SUPABASE_URL + '/rest/v1/suppliers?select=id,name,phone,contact_person,products&order=name.asc',
+            {
+              headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: 'Bearer ' + SUPABASE_KEY,
+              },
+            }
+          )
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          const remote = await res.json()
+          // Mantener cambios locales pendientes si existen
+          const localById = {}
+          suppliers.forEach((s) => { localById[s.id] = s })
+          suppliers = remote.map((r) => {
+            const prods = Array.isArray(r.products) ? r.products : []
+            if (pendingSupplierIds.has(r.id) && localById[r.id]) {
+              return { ...r, products: localById[r.id].products }
+            }
+            return { ...r, products: prods }
+          })
+          saveCache()
+          setSyncState('ok', 'Conectado a Ebenezer')
+          renderSuppliers()
+          if (pendingSupplierIds.size > 0) flushPending()
+        } catch (err) {
+          if (suppliers.length > 0) {
+            setSyncState('off', 'Modo sin internet (caché local)')
+          } else {
+            setSyncState('err', 'Sin conexión a la nube')
+            supplierList.innerHTML = '<div class="empty">No se pudo conectar a Ebenezer. Verifica tu internet y toca "Recargar nube".</div>'
+          }
+        }
+      }
+
+      async function pushSupplierToSupabase(supId) {
+        const sup = suppliers.find((s) => s.id === supId)
+        if (!sup) return false
+        try {
+          const res = await fetch(
+            SUPABASE_URL + '/rest/v1/suppliers?id=eq.' + encodeURIComponent(supId),
+            {
+              method: 'PATCH',
+              headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: 'Bearer ' + SUPABASE_KEY,
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+              },
+              body: JSON.stringify({ products: sup.products || [] }),
+            }
+          )
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          pendingSupplierIds.delete(supId)
+          saveCache()
+          setSyncState('ok', 'Guardado en Ebenezer')
+          return true
+        } catch (err) {
+          pendingSupplierIds.add(supId)
+          saveCache()
+          setSyncState('off', 'Guardado local (pendiente de subir)')
+          return false
+        }
+      }
+
+      async function flushPending() {
+        const ids = Array.from(pendingSupplierIds)
+        if (ids.length === 0) return
+        setSyncState('off', 'Subiendo cambios...')
+        let ok = 0
+        for (const id of ids) {
+          const done = await pushSupplierToSupabase(id)
+          if (done) ok++
+        }
+        if (ok > 0) {
+          showNotice(globalNotice, 'ok', 'Se sincronizaron ' + ok + ' proveedor(es) con la nube.')
+          setTimeout(() => clearNotice(globalNotice), 3500)
+        }
+      }
+
+      syncPendingBtn.addEventListener('click', flushPending)
+      document.getElementById('refreshCloudBtn').addEventListener('click', fetchFromSupabase)
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const payload = {
+          app: 'Ebenezer',
+          type: 'catalogo_proveedores_presentaciones',
+          exportedAt: new Date().toISOString(),
+          suppliers: suppliers.filter((s) => (s.products || []).length > 0),
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'ebenezer-catalogo-' + new Date().toISOString().slice(0, 10) + '.json'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      })
+
+      // Views navigation
+      function showView(name) {
+        viewSuppliers.classList.toggle('hidden', name !== 'suppliers')
+        viewProducts.classList.toggle('hidden', name !== 'products')
+        viewEditor.classList.toggle('hidden', name !== 'editor')
+        if (name !== 'editor') stopCamera()
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }
+
+      // Render View 1: Suppliers
+      function renderSuppliers() {
+        const q = globalSearch.value.trim().toLowerCase()
+        let totalProds = 0
+        let totalDone = 0
+        suppliers.forEach((s) => {
+          const ps = s.products || []
+          totalProds += ps.length
+          totalDone += ps.filter(isConfigured).length
+        })
+        globalStats.textContent = 'Progreso total: ' + totalDone + ' de ' + totalProds + ' productos configurados (' + suppliers.length + ' proveedores)'
+
+        // Búsqueda directa de productos o códigos en todos los proveedores
+        if (q.length >= 2) {
+          const hits = []
+          suppliers.forEach((s) => {
+            ;(s.products || []).forEach((p, idx) => {
+              const allCodes = [p.box?.barcode, p.package?.barcode, p.unitLevel?.barcode].filter(Boolean).join(' ').toLowerCase()
+              if ((p.name || '').toLowerCase().includes(q) || allCodes.includes(q)) {
+                hits.push({ supplier: s, product: p, index: idx })
+              }
+            })
+          })
+          if (hits.length > 0) {
+            quickSearchCard.classList.remove('hidden')
+            quickSearchTitle.textContent = 'Productos encontrados (' + hits.length + ')'
+            quickSearchResults.innerHTML = ''
+            hits.slice(0, 20).forEach((h) => {
+              const div = document.createElement('div')
+              div.className = 'prod-row'
+              div.innerHTML =
+                '<div class="prod-top"><div class="prod-name">' + escapeHtml(h.product.name) + '</div>' +
+                '<span class="badge ' + (isConfigured(h.product) ? 'ok' : 'warn') + '">' + (isConfigured(h.product) ? 'Listo' : 'Pendiente') + '</span></div>' +
+                '<div class="sup-meta">' + escapeHtml(h.supplier.name) + '</div>'
+              div.addEventListener('click', () => {
+                activeSupplierId = h.supplier.id
+                openEditor(h.index)
+              })
+              quickSearchResults.appendChild(div)
+            })
+          } else {
+            quickSearchCard.classList.add('hidden')
+          }
+        } else {
+          quickSearchCard.classList.add('hidden')
+        }
+
+        const filtered = suppliers.filter((s) => {
+          const ps = s.products || []
+          const doneCount = ps.filter(isConfigured).length
+          if (supFilter === 'with_products' && ps.length === 0) return false
+          if (supFilter === 'pending' && (ps.length === 0 || doneCount >= ps.length)) return false
+          if (q && !(s.name || '').toLowerCase().includes(q) && !(s.contact_person || '').toLowerCase().includes(q)) {
+            return false
+          }
+          return true
+        })
+
+        supplierList.innerHTML = ''
+        if (filtered.length === 0) {
+          supplierList.innerHTML = '<div class="empty">No hay proveedores en este filtro.</div>'
+          return
+        }
+
+        filtered.forEach((s) => {
+          const ps = s.products || []
+          const doneCount = ps.filter(isConfigured).length
+          const pct = ps.length > 0 ? Math.round((doneCount / ps.length) * 100) : 0
+          const row = document.createElement('div')
+          row.className = 'sup-row'
+          const badgeCls = ps.length === 0 ? 'muted' : doneCount === ps.length ? 'ok' : 'warn'
+          const badgeTxt = ps.length === 0 ? 'Sin productos' : doneCount + ' / ' + ps.length + (doneCount === ps.length ? ' ✓' : '')
+          row.innerHTML =
+            '<div style="min-width:0;flex:1;">' +
+              '<div class="sup-name">' + escapeHtml(s.name) + '</div>' +
+              '<div class="sup-meta">' + escapeHtml(s.phone || s.contact_person || 'Toca para ver productos') + '</div>' +
+              (ps.length > 0 ? '<div class="bar-bg"><div class="bar-fill" style="width:' + pct + '%"></div></div>' : '') +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<span class="badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+              '<span style="color:#94a3b8;font-weight:900;">›</span>' +
+            '</div>'
+          row.addEventListener('click', () => {
+            activeSupplierId = s.id
+            prodSearch.value = ''
+            prodFilter = 'all'
+            updateProdFilterChips()
+            renderProducts()
+            showView('products')
+          })
+          supplierList.appendChild(row)
+        })
+      }
+
+      document.getElementById('supFilterChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip')
+        if (!btn) return
+        supFilter = btn.dataset.filter
+        document.querySelectorAll('#supFilterChips .chip').forEach((c) => c.classList.toggle('active', c === btn))
+        renderSuppliers()
+      })
+      globalSearch.addEventListener('input', renderSuppliers)
+
+      // Render View 2: Products of selected supplier
+      function updateProdFilterChips() {
+        document.querySelectorAll('#prodFilterChips .chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.pfilter === prodFilter)
+        })
+      }
+
+      document.getElementById('prodFilterChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip')
+        if (!btn) return
+        prodFilter = btn.dataset.pfilter
+        updateProdFilterChips()
+        renderProducts()
+      })
+      prodSearch.addEventListener('input', renderProducts)
+
+      document.getElementById('backToSuppliersBtn').addEventListener('click', () => {
+        renderSuppliers()
+        showView('suppliers')
+      })
+
+      document.getElementById('addProductBtn').addEventListener('click', () => {
+        openEditor(-1)
+      })
+
+      function renderProducts() {
+        const sup = suppliers.find((s) => s.id === activeSupplierId)
+        if (!sup) return showView('suppliers')
+        const ps = sup.products || []
+        const doneCount = ps.filter(isConfigured).length
+        supHeaderName.textContent = sup.name
+        supHeaderMeta.textContent = doneCount + ' de ' + ps.length + ' configurados' + (sup.phone ? ' · Tel: ' + sup.phone : '')
+
+        const q = prodSearch.value.trim().toLowerCase()
+        const indexed = ps.map((p, i) => ({ p, i })).filter(({ p }) => {
+          const done = isConfigured(p)
+          if (prodFilter === 'pending' && done) return false
+          if (prodFilter === 'done' && !done) return false
+          if (q) {
+            const codes = [p.box?.barcode, p.package?.barcode, p.unitLevel?.barcode].filter(Boolean).join(' ').toLowerCase()
+            if (!(p.name || '').toLowerCase().includes(q) && !codes.includes(q)) return false
+          }
+          return true
+        })
+
+        productList.innerHTML = ''
+        if (indexed.length === 0) {
+          productList.innerHTML = '<div class="empty">No hay productos aquí. Toca "+ Nuevo Producto" para agregar uno.</div>'
+          return
+        }
+
+        indexed.forEach(({ p, i }) => {
+          const done = isConfigured(p)
+          const row = document.createElement('div')
+          row.className = 'prod-row'
+          const pills = []
+          if (!hideCosts && Number(p.defaultPrice) > 0) {
+            pills.push('<span class="pill cost">Compra: ' + fmtMoney(p.defaultPrice) + ' / ' + escapeHtml(unitDisplay(p.unit)) + '</span>')
+          }
+          if (p.box && (Number(p.box.salePrice) > 0 || Number(p.box.wholesalePrice) > 0)) {
+            pills.push('<span class="pill price">' + escapeHtml(unitDisplay(p.unit)) + ': ' + fmtMoney(p.box.salePrice) + (Number(p.box.wholesalePrice) > 0 ? ' · May ' + fmtMoney(p.box.wholesalePrice) : '') + '</span>')
+          }
+          if (p.hasPackages && p.package) {
+            pills.push('<span class="pill pkg">' + (p.package.qtyPerBox || '?') + ' ' + escapeHtml(p.package.label || 'Paq') + (Number(p.package.salePrice) > 0 ? ': ' + fmtMoney(p.package.salePrice) : '') + '</span>')
+          }
+          if (p.hasUnits && p.unitLevel) {
+            pills.push('<span class="pill unit">' + (p.unitLevel.qtyPerParent || '?') + ' ' + escapeHtml(p.unitLevel.label || 'Und') + (Number(p.unitLevel.salePrice) > 0 ? ': ' + fmtMoney(p.unitLevel.salePrice) : '') + '</span>')
+          }
+          const codesCount = [p.box?.barcode, p.hasPackages ? p.package?.barcode : '', p.hasUnits ? p.unitLevel?.barcode : ''].filter((c) => c && c.trim()).length
+          if (codesCount > 0) {
+            pills.push('<span class="pill code">║▌ ' + codesCount + (codesCount === 1 ? ' código' : ' códigos') + '</span>')
+          }
+
+          row.innerHTML =
+            '<div class="prod-top">' +
+              '<div class="prod-name">' + escapeHtml(p.name) + '</div>' +
+              '<span class="badge ' + (done ? 'ok' : 'warn') + '">' + (done ? 'Listo ✓' : 'Pendiente') + '</span>' +
+            '</div>' +
+            '<div class="prod-pills">' + pills.join('') + '</div>'
+          row.addEventListener('click', () => openEditor(i))
+          productList.appendChild(row)
+        })
+      }
+
+      // Smart pattern detection (e.g. "24x48", "12/1", "8/64", "125 LB")
+      function detectPackagingSuggestions(name, mainUnit) {
+        const out = []
+        const str = String(name || '')
+        // Pattern AxB (e.g. 24x48, 12x24x9, 16x72)
+        const m3 = str.match(/(\d+)\s*[xX×]\s*(\d+)\s*[xX×]\s*(\d+)/)
+        const m2 = str.match(/(\d+)\s*[xX×\/]\s*(\d+)/)
+        if (m3) {
+          const a = parseInt(m3[1], 10)
+          const b = parseInt(m3[2], 10)
+          if (a > 1 && b > 1 && a <= 200 && b <= 500) {
+            out.push({ label: 'Sugerencia: ' + a + ' paquetes × ' + b + ' unidades', hasPkg: true, pkgQty: a, hasUnit: true, unitQty: b, unitName: 'Unidad' })
+          }
+        } else if (m2) {
+          const a = parseInt(m2[1], 10)
+          const b = parseInt(m2[2], 10)
+          if (a > 1 && a <= 200) {
+            if (b === 1) {
+              out.push({ label: 'Sugerencia: ' + a + ' unidades por ' + unitDisplay(mainUnit).toLowerCase(), hasPkg: false, pkgQty: '', hasUnit: true, unitQty: a, unitName: 'Unidad' })
+            } else if (b > 1 && b <= 500 && /x|×/i.test(m2[0])) {
+              out.push({ label: 'Sugerencia: ' + a + ' paquetes × ' + b + ' unidades', hasPkg: true, pkgQty: a, hasUnit: true, unitQty: b, unitName: 'Unidad' })
+            } else {
+              out.push({ label: 'Sugerencia: ' + a + ' unidades por ' + unitDisplay(mainUnit).toLowerCase(), hasPkg: false, pkgQty: '', hasUnit: true, unitQty: a, unitName: 'Unidad' })
+            }
+          }
+        }
+        const mLb = str.match(/(\d+)\s*(?:lbs?|libras?)\b/i)
+        if (mLb && (mainUnit === 'saco' || /arroz|azucar|azúcar/i.test(str))) {
+          const lbs = parseInt(mLb[1], 10)
+          if (lbs > 1) {
+            out.push({ label: 'Sugerencia: ' + lbs + ' libras por saco', hasPkg: false, pkgQty: '', hasUnit: true, unitQty: lbs, unitName: 'Libra' })
+          }
+        }
+        return out
+      }
+
+      function renderSuggestions() {
+        const sugs = detectPackagingSuggestions(edName.value, edMainUnit.value)
+        suggestBar.innerHTML = ''
+        if (sugs.length === 0) {
+          suggestBar.classList.add('hidden')
+          return
+        }
+        suggestBar.classList.remove('hidden')
+        sugs.forEach((s) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'suggest-btn'
+          b.textContent = '✨ ' + s.label
+          b.addEventListener('click', () => {
+            hasPackages.checked = s.hasPkg
+            if (s.hasPkg && s.pkgQty) pkgQty.value = String(s.pkgQty)
+            hasUnits.checked = s.hasUnit
+            if (s.hasUnit && s.unitQty) unitQty.value = String(s.unitQty)
+            if (s.unitName) unitLabel.value = s.unitName
+            syncEditorUI()
+          })
+          suggestBar.appendChild(b)
+        })
+      }
+
+      function calcMarginHtml(cost, sale, wholesale) {
+        if (hideCosts || !cost || cost <= 0) return ''
+        const parts = []
+        if (sale > 0) {
+          const diff = sale - cost
+          const pct = (diff / cost) * 100
+          const cls = diff >= 0 ? 'margin-pos' : 'margin-neg'
+          parts.push('<span class="' + cls + '">Normal: ' + (diff >= 0 ? '+' : '') + fmtMoney(diff) + ' (' + pct.toFixed(1) + '%)</span>')
+        }
+        if (wholesale > 0) {
+          const diff = wholesale - cost
+          const pct = (diff / cost) * 100
+          const cls = diff >= 0 ? 'margin-pos' : 'margin-neg'
+          parts.push('<span class="' + cls + '">Mayoreo: ' + (diff >= 0 ? '+' : '') + fmtMoney(diff) + ' (' + pct.toFixed(1) + '%)</span>')
+        }
+        return parts.join('')
+      }
+
+      function syncEditorUI() {
+        const mainLbl = unitDisplay(edMainUnit.value)
+        boxLevelTitle.textContent = '1. Venta por ' + mainLbl
+        targetBoxBtn.textContent = mainLbl
+        pkgQtyLabel.textContent = '¿Cuántos trae cada ' + mainLbl.toLowerCase() + '?'
+
+        const pkgOn = hasPackages.checked
+        const unitOn = hasUnits.checked
+
+        pkgSwitchCard.classList.toggle('on', pkgOn)
+        pkgSection.classList.toggle('hidden', !pkgOn)
+        targetPkgBtn.disabled = !pkgOn
+
+        unitSwitchCard.classList.toggle('on-unit', unitOn)
+        unitSection.classList.toggle('hidden', !unitOn)
+        targetUnitBtn.disabled = !unitOn
+
+        if (scanTarget === 'pkg' && !pkgOn) setScanTarget('box')
+        if (scanTarget === 'unit' && !unitOn) setScanTarget('box')
+
+        const pkgName = (pkgLabel.value || 'Paquete').trim()
+        unitQtyLabel.textContent = pkgOn
+          ? '¿Cuántas unidades trae cada ' + pkgName.toLowerCase() + '?'
+          : '¿Cuántas unidades trae cada ' + mainLbl.toLowerCase() + '?'
+
+        const baseCost = parseFloat(edCost.value) || 0
+        const pQty = parseFloat(pkgQty.value) || 0
+        const uQty = parseFloat(unitQty.value) || 0
+
+        const pkgCost = pkgOn && pQty > 0 ? baseCost / pQty : 0
+        const totalUnitsPerBox = unitOn && uQty > 0 ? (pkgOn && pQty > 0 ? pQty * uQty : uQty) : 0
+        const unitCost = totalUnitsPerBox > 0 ? baseCost / totalUnitsPerBox : 0
+
+        boxCostChip.textContent = 'Costo: ' + fmtMoney(baseCost)
+        pkgCostChip.textContent = pQty > 0 ? 'Costo/' + pkgName + ': ' + fmtMoney(pkgCost) : 'Escribe cantidad'
+        unitCostChip.textContent = totalUnitsPerBox > 0 ? 'Costo/' + (unitLabel.value || 'Und') + ': ' + fmtMoney(unitCost) : 'Escribe cantidad'
+
+        if (pkgOn && unitOn && pQty > 0 && uQty > 0) {
+          unitTotalHint.textContent = 'Total por ' + mainLbl.toLowerCase() + ': ' + totalUnitsPerBox.toLocaleString('es-DO') + ' ' + (unitLabel.value || 'unidades').toLowerCase() + '(s)'
+        } else {
+          unitTotalHint.textContent = ''
+        }
+
+        boxMarginRow.innerHTML = calcMarginHtml(baseCost, parseFloat(boxSalePrice.value) || 0, parseFloat(boxWholesalePrice.value) || 0)
+        pkgMarginRow.innerHTML = calcMarginHtml(pkgCost, parseFloat(pkgSalePrice.value) || 0, parseFloat(pkgWholesalePrice.value) || 0)
+        unitMarginRow.innerHTML = calcMarginHtml(unitCost, parseFloat(unitSalePrice.value) || 0, parseFloat(unitWholesalePrice.value) || 0)
+
+        applyCostVisibility()
+      }
+
+      function setScanTarget(t) {
+        scanTarget = t
+        ;[targetBoxBtn, targetPkgBtn, targetUnitBtn].forEach((b) => {
+          b.classList.toggle('active', b.dataset.target === t)
+        })
+        document.querySelectorAll('.scan-focus-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.scanTarget === t)
+        })
+      }
+
+      ;[targetBoxBtn, targetPkgBtn, targetUnitBtn].forEach((b) => {
+        b.addEventListener('click', () => {
+          if (!b.disabled) setScanTarget(b.dataset.target)
+        })
+      })
+
+      document.querySelectorAll('.scan-focus-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          setScanTarget(b.dataset.scanTarget)
+          if (!camActive) {
+            camActive = true
+            startCamera()
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        })
+      })
+
+      boxBarcode.addEventListener('focus', () => setScanTarget('box'))
+      pkgBarcode.addEventListener('focus', () => { if (hasPackages.checked) setScanTarget('pkg') })
+      unitBarcode.addEventListener('focus', () => { if (hasUnits.checked) setScanTarget('unit') })
+
+      ;[edName, edMainUnit, edCost, hasPackages, pkgLabel, pkgQty, hasUnits, unitLabel, unitQty, boxSalePrice, boxWholesalePrice, pkgSalePrice, pkgWholesalePrice, unitSalePrice, unitWholesalePrice].forEach((el) => {
+        el.addEventListener('input', () => {
+          if (el === edName || el === edMainUnit) renderSuggestions()
+          syncEditorUI()
+        })
+        el.addEventListener('change', syncEditorUI)
+      })
+
+      function openEditor(index) {
+        const sup = suppliers.find((s) => s.id === activeSupplierId)
+        if (!sup) return showView('suppliers')
+        activeProdIndex = index
+        clearNotice(editorNotice)
+        editorSupBadge.textContent = sup.name
+
+        if (index === -1) {
+          edName.value = ''
+          edMainUnit.value = 'caja'
+          edCost.value = ''
+          boxBarcode.value = ''
+          boxSalePrice.value = ''
+          boxWholesalePrice.value = ''
+          hasPackages.checked = false
+          pkgLabel.value = 'Paquete'
+          pkgQty.value = ''
+          pkgBarcode.value = ''
+          pkgSalePrice.value = ''
+          pkgWholesalePrice.value = ''
+          hasUnits.checked = false
+          unitLabel.value = 'Unidad'
+          unitQty.value = ''
+          unitBarcode.value = ''
+          unitSalePrice.value = ''
+          unitWholesalePrice.value = ''
+        } else {
+          const p = (sup.products || [])[index]
+          if (!p) return
+          edName.value = p.name || ''
+          const uLow = (p.unit || 'caja').toLowerCase()
+          const validUnits = ['caja', 'saco', 'fardos', 'paquetes', 'unidades', 'libras', 'docena', 'galones']
+          edMainUnit.value = validUnits.includes(uLow)
+            ? uLow
+            : uLow === 'fardo' ? 'fardos'
+            : uLow === 'paquete' ? 'paquetes'
+            : uLow === 'unidad' ? 'unidades'
+            : uLow === 'libra' ? 'libras'
+            : 'caja'
+          edCost.value = Number(p.defaultPrice || 0) > 0 ? String(p.defaultPrice) : ''
+
+          const b = p.box || {}
+          boxBarcode.value = b.barcode || ''
+          boxSalePrice.value = Number(b.salePrice || 0) > 0 ? String(b.salePrice) : ''
+          boxWholesalePrice.value = Number(b.wholesalePrice || 0) > 0 ? String(b.wholesalePrice) : ''
+
+          hasPackages.checked = Boolean(p.hasPackages)
+          const pk = p.package || {}
+          pkgLabel.value = pk.label || 'Paquete'
+          pkgQty.value = Number(pk.qtyPerBox || 0) > 0 ? String(pk.qtyPerBox) : ''
+          pkgBarcode.value = pk.barcode || ''
+          pkgSalePrice.value = Number(pk.salePrice || 0) > 0 ? String(pk.salePrice) : ''
+          pkgWholesalePrice.value = Number(pk.wholesalePrice || 0) > 0 ? String(pk.wholesalePrice) : ''
+
+          hasUnits.checked = Boolean(p.hasUnits)
+          const un = p.unitLevel || {}
+          unitLabel.value = un.label || 'Unidad'
+          unitQty.value = Number(un.qtyPerParent || 0) > 0 ? String(un.qtyPerParent) : ''
+          unitBarcode.value = un.barcode || ''
+          unitSalePrice.value = Number(un.salePrice || 0) > 0 ? String(un.salePrice) : ''
+          unitWholesalePrice.value = Number(un.wholesalePrice || 0) > 0 ? String(un.wholesalePrice) : ''
+        }
+
+        setScanTarget('box')
+        renderSuggestions()
+        syncEditorUI()
+        showView('editor')
+      }
+
+      function findBarcodeConflict(code) {
+        const clean = String(code || '').trim().toLowerCase()
+        if (!clean) return null
+        for (const s of suppliers) {
+          const ps = s.products || []
+          for (let i = 0; i < ps.length; i++) {
+            if (s.id === activeSupplierId && i === activeProdIndex) continue
+            const p = ps[i]
+            const checks = [
+              { c: p.box?.barcode, lvl: unitDisplay(p.unit) },
+              { c: p.hasPackages ? p.package?.barcode : '', lvl: p.package?.label || 'Paquete' },
+              { c: p.hasUnits ? p.unitLevel?.barcode : '', lvl: p.unitLevel?.label || 'Unidad' },
+            ]
+            for (const ch of checks) {
+              if (ch.c && String(ch.c).trim().toLowerCase() === clean) {
+                return { supplier: s.name, product: p.name, level: ch.lvl }
+              }
+            }
+          }
+        }
+        return null
+      }
+
+      async function saveCurrentProduct(goNext) {
+        const sup = suppliers.find((s) => s.id === activeSupplierId)
+        if (!sup) return
+        const name = edName.value.trim()
+        if (!name) {
+          showNotice(editorNotice, 'err', 'Escribe el nombre del producto.')
+          return
+        }
+
+        const pkgOn = hasPackages.checked
+        const unitOn = hasUnits.checked
+        const pQty = parseFloat(pkgQty.value) || 0
+        const uQty = parseFloat(unitQty.value) || 0
+
+        if (pkgOn && pQty <= 0) {
+          showNotice(editorNotice, 'err', 'Indica cuántos paquetes trae cada ' + unitDisplay(edMainUnit.value).toLowerCase() + '.')
+          pkgQty.focus()
+          return
+        }
+        if (unitOn && uQty <= 0) {
+          showNotice(editorNotice, 'err', 'Indica cuántas unidades trae el empaque.')
+          unitQty.focus()
+          return
+        }
+
+        const codes = [
+          { val: boxBarcode.value.trim(), label: unitDisplay(edMainUnit.value) },
+          pkgOn ? { val: pkgBarcode.value.trim(), label: pkgLabel.value.trim() || 'Paquete' } : null,
+          unitOn ? { val: unitBarcode.value.trim(), label: unitLabel.value.trim() || 'Unidad' } : null,
+        ].filter((x) => x && x.val)
+
+        // Check duplicate within same product
+        const seenLocal = new Set()
+        for (const c of codes) {
+          const low = c.val.toLowerCase()
+          if (seenLocal.has(low)) {
+            showNotice(editorNotice, 'warn', 'El código "' + c.val + '" está repetido en dos niveles de este mismo producto.')
+            return
+          }
+          seenLocal.add(low)
+          const conflict = findBarcodeConflict(c.val)
+          if (conflict) {
+            showNotice(editorNotice, 'warn', 'El código "' + c.val + '" ya pertenece a "' + conflict.product + '" (' + conflict.level + ' · ' + conflict.supplier + ').')
+            return
+          }
+        }
+
+        const baseCost = parseFloat(edCost.value) || 0
+        const pkgCost = pkgOn && pQty > 0 ? Math.round((baseCost / pQty) * 100) / 100 : 0
+        const totalUnitsPerBox = unitOn && uQty > 0 ? (pkgOn && pQty > 0 ? pQty * uQty : uQty) : 0
+        const unitCost = totalUnitsPerBox > 0 ? Math.round((baseCost / totalUnitsPerBox) * 100) / 100 : 0
+
+        const updatedObj = {
+          name,
+          unit: edMainUnit.value,
+          defaultPrice: baseCost,
+          configured: true,
+          updatedAt: new Date().toISOString(),
+          box: {
+            label: unitDisplay(edMainUnit.value),
+            barcode: boxBarcode.value.trim(),
+            salePrice: parseFloat(boxSalePrice.value) || 0,
+            wholesalePrice: parseFloat(boxWholesalePrice.value) || 0,
+          },
+          hasPackages: pkgOn,
+          package: pkgOn
+            ? {
+                label: (pkgLabel.value || 'Paquete').trim(),
+                qtyPerBox: pQty,
+                cost: pkgCost,
+                barcode: pkgBarcode.value.trim(),
+                salePrice: parseFloat(pkgSalePrice.value) || 0,
+                wholesalePrice: parseFloat(pkgWholesalePrice.value) || 0,
+              }
+            : null,
+          hasUnits: unitOn,
+          unitLevel: unitOn
+            ? {
+                label: (unitLabel.value || 'Unidad').trim(),
+                qtyPerParent: uQty,
+                totalPerBox: totalUnitsPerBox,
+                cost: unitCost,
+                barcode: unitBarcode.value.trim(),
+                salePrice: parseFloat(unitSalePrice.value) || 0,
+                wholesalePrice: parseFloat(unitWholesalePrice.value) || 0,
+              }
+            : null,
+        }
+
+        if (!Array.isArray(sup.products)) sup.products = []
+        if (activeProdIndex === -1) {
+          sup.products.push(updatedObj)
+          activeProdIndex = sup.products.length - 1
+        } else {
+          sup.products[activeProdIndex] = updatedObj
+        }
+
+        saveProdBtn.disabled = true
+        saveNextBtn.disabled = true
+        saveCache()
+        const synced = await pushSupplierToSupabase(sup.id)
+        saveProdBtn.disabled = false
+        saveNextBtn.disabled = false
+
+        if (goNext) {
+          // Buscar siguiente producto pendiente o siguiente índice
+          let nextIdx = -1
+          for (let i = activeProdIndex + 1; i < sup.products.length; i++) {
+            if (!isConfigured(sup.products[i])) { nextIdx = i; break }
+          }
+          if (nextIdx === -1) {
+            for (let i = 0; i < sup.products.length; i++) {
+              if (!isConfigured(sup.products[i])) { nextIdx = i; break }
+            }
+          }
+          if (nextIdx !== -1) {
+            openEditor(nextIdx)
+            showNotice(editorNotice, 'ok', 'Guardado "' + name + '"' + (synced ? ' en la nube.' : ' localmente.') + ' Editando siguiente producto.')
+            return
+          } else {
+            renderProducts()
+            showView('products')
+            showNotice(globalNotice, 'ok', '¡Todos los productos de ' + sup.name + ' quedaron listos!')
+            setTimeout(() => clearNotice(globalNotice), 4000)
+            return
+          }
+        }
+
+        showNotice(editorNotice, 'ok', synced ? 'Guardado en Ebenezer: ' + name : 'Guardado en el teléfono (se subirá al volver internet): ' + name)
+      }
+
+      editorForm.addEventListener('submit', (e) => {
+        e.preventDefault()
+        saveCurrentProduct(false)
+      })
+      saveNextBtn.addEventListener('click', () => saveCurrentProduct(true))
+
+      document.getElementById('backToProductsBtn').addEventListener('click', () => {
+        renderProducts()
+        showView('products')
+      })
+
+      // ===================== CAMERA BARCODE SCANNER =====================
+      const videoBox = document.getElementById('videoBox')
+      const videoEl = document.getElementById('scannerVideo')
+      const laserFrame = document.getElementById('laserFrame')
+      const camMsg = document.getElementById('camMsg')
+      const scanFlash = document.getElementById('scanFlash')
+      const scanDot = document.getElementById('scanDot')
+      const flipCamBtn = document.getElementById('flipCamBtn')
+      const sizeCamBtn = document.getElementById('sizeCamBtn')
+      const toggleCamBtn = document.getElementById('toggleCamBtn')
+
+      let camActive = false
+      let facingMode = 'environment'
+      let streamRef = null
+      let rafId = null
+      let lastScan = { code: '', time: 0 }
+
+      function beep() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext
+          if (!AC) return
+          const ctx = new AC()
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = 'sine'
+          osc.frequency.setValueAtTime(1180, ctx.currentTime)
+          gain.gain.setValueAtTime(0.12, ctx.currentTime)
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start()
+          osc.stop(ctx.currentTime + 0.14)
+          setTimeout(() => ctx.close().catch(() => {}), 250)
+        } catch {}
+      }
+
+      function onCodeDetected(raw) {
+        const code = String(raw || '').trim()
+        if (!code) return
+        const now = Date.now()
+        if (lastScan.code === code && now - lastScan.time < 1800) return
+        lastScan = { code, time: now }
+
+        beep()
+        scanFlash.textContent = '✓ ' + code
+        scanFlash.classList.add('show')
+        setTimeout(() => scanFlash.classList.remove('show'), 1200)
+
+        let targetInput = boxBarcode
+        let levelName = unitDisplay(edMainUnit.value)
+        if (scanTarget === 'pkg' && hasPackages.checked) {
+          targetInput = pkgBarcode
+          levelName = pkgLabel.value || 'Paquete'
+        } else if (scanTarget === 'unit' && hasUnits.checked) {
+          targetInput = unitBarcode
+          levelName = unitLabel.value || 'Unidad'
+        }
+        targetInput.value = code
+        const conflict = findBarcodeConflict(code)
+        if (conflict) {
+          showNotice(editorNotice, 'warn', 'Atención: este código ya está en "' + conflict.product + '" (' + conflict.level + ').')
+        } else {
+          showNotice(editorNotice, 'ok', 'Código asignado a ' + levelName + ': ' + code)
+        }
+      }
+
+      function stopCamera() {
+        camActive = false
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null }
+        if (streamRef) {
+          streamRef.getTracks().forEach((t) => { try { t.stop() } catch {} })
+          streamRef = null
+        }
+        videoEl.srcObject = null
+        videoEl.classList.remove('show')
+        laserFrame.classList.remove('show')
+        scanDot.classList.remove('on')
+        videoBox.classList.add('hidden')
+        toggleCamBtn.textContent = 'Encender'
+        toggleCamBtn.className = 'sbtn on'
+      }
+
+      async function startCamera() {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null }
+        if (streamRef) { streamRef.getTracks().forEach((t) => { try { t.stop() } catch {} }); streamRef = null }
+        videoBox.classList.remove('hidden')
+        toggleCamBtn.textContent = 'Apagar'
+        toggleCamBtn.className = 'sbtn off'
+        camMsg.style.display = 'block'
+        camMsg.textContent = 'Abriendo cámara...'
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camMsg.textContent = 'Cámara no disponible (requiere HTTPS).'
+          return
+        }
+
+        try {
+          let stream
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+              audio: false,
+            })
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          }
+          if (!camActive) { stream.getTracks().forEach((t) => t.stop()); return }
+          streamRef = stream
+          videoEl.srcObject = stream
+          await videoEl.play()
+          camMsg.style.display = 'none'
+          videoEl.classList.add('show')
+          laserFrame.classList.add('show')
+          scanDot.classList.add('on')
+
+          if ('BarcodeDetector' in window) {
+            try {
+              let formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+              if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+                const sup = await window.BarcodeDetector.getSupportedFormats()
+                const valid = formats.filter((f) => sup.includes(f))
+                if (valid.length > 0) formats = valid
+              }
+              const detector = new window.BarcodeDetector({ formats })
+              let lastT = 0
+              const loop = async (ts) => {
+                if (!camActive) return
+                if (videoEl.readyState >= 2 && ts - lastT >= 160) {
+                  lastT = ts
+                  try {
+                    const codes = await detector.detect(videoEl)
+                    if (codes && codes.length > 0 && codes[0].rawValue) onCodeDetected(codes[0].rawValue)
+                  } catch {}
+                }
+                rafId = requestAnimationFrame(loop)
+              }
+              rafId = requestAnimationFrame(loop)
+              return
+            } catch {}
+          }
+
+          if (window.ZXing) {
+            const reader = new window.ZXing.BrowserMultiFormatReader()
+            const canvas = document.createElement('canvas')
+            const ctx = canvas.getContext('2d')
+            let lastT = 0
+            const zLoop = (ts) => {
+              if (!camActive) return
+              if (videoEl.readyState >= 2 && ts - lastT >= 260) {
+                lastT = ts
+                try {
+                  canvas.width = videoEl.videoWidth || 640
+                  canvas.height = videoEl.videoHeight || 480
+                  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height)
+                  const img = new Image()
+                  img.onload = () => {
+                    reader.decodeFromImageElement(img).then((res) => {
+                      if (res && res.getText) onCodeDetected(res.getText())
+                    }).catch(() => {})
+                  }
+                  img.src = canvas.toDataURL('image/jpeg', 0.75)
+                } catch {}
+              }
+              rafId = requestAnimationFrame(zLoop)
+            }
+            rafId = requestAnimationFrame(zLoop)
+          }
+        } catch {
+          camMsg.textContent = 'No se pudo abrir la cámara. Verifica los permisos.'
+        }
+      }
+
+      toggleCamBtn.addEventListener('click', () => {
+        if (camActive) {
+          stopCamera()
+        } else {
+          camActive = true
+          startCamera()
+        }
+      })
+      flipCamBtn.addEventListener('click', () => {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment'
+        if (camActive) startCamera()
+      })
+      sizeCamBtn.addEventListener('click', () => {
+        const tall = videoBox.classList.toggle('tall')
+        sizeCamBtn.textContent = tall ? '−' : '+'
+      })
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      // Boot
+      applyCostVisibility()
+      loadCache()
+      if (suppliers.length > 0) renderSuppliers()
+      fetchFromSupabase()
+    })()
+  </script>
+</body>
+</html>
