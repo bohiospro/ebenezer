@@ -1541,7 +1541,9 @@
         const totalUnitsPerBox = unitOn && uQty > 0 ? (pkgOn && pQty > 0 ? pQty * uQty : uQty) : 0
         const unitCost = totalUnitsPerBox > 0 ? Math.round((baseCost / totalUnitsPerBox) * 100) / 100 : 0
 
+        const prevItem = activeProdIndex >= 0 ? (sup.products || [])[activeProdIndex] : null
         const updatedObj = {
+          ...(prevItem && prevItem.inventoryCount ? { inventoryCount: prevItem.inventoryCount } : {}),
           name,
           unit: edMainUnit.value,
           defaultPrice: baseCost,

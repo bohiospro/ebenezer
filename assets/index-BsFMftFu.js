@@ -7068,6 +7068,346 @@ window.__EBENEZER_LUCIDE__ = {
     );
   }
 
+  // src/components/PhysicalInventoryPanel.jsx
+  function fmtMoney(n) {
+    const num = Number(n || 0);
+    return `RD$ ${num.toLocaleString("es-DO", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })}`;
+  }
+  function PhysicalInventoryPanel({
+    suppliers = [],
+    products = [],
+    currentUser,
+    onRefresh
+  }) {
+    const [search, setSearch] = useState("");
+    const [supplierFilter, setSupplierFilter] = useState("ALL");
+    const [statusFilter, setStatusFilter] = useState("counted");
+    const [applying, setApplying] = useState(false);
+    const [applyMsg, setApplyMsg] = useState(null);
+    const flatItems = useMemo(() => {
+      const out = [];
+      suppliers.forEach((s) => {
+        ;
+        (s.products || []).forEach((p, idx) => {
+          out.push({ supplier: s, product: p, idx });
+        });
+      });
+      return out;
+    }, [suppliers]);
+    const stats = useMemo(() => {
+      let counted = 0;
+      let totalCost = 0;
+      let totalSale = 0;
+      flatItems.forEach(({ product }) => {
+        if (product?.inventoryCount?.countedAt) {
+          counted++;
+          totalCost += Number(product.inventoryCount.valueCost || 0);
+          totalSale += Number(product.inventoryCount.valueSale || 0);
+        }
+      });
+      return {
+        total: flatItems.length,
+        counted,
+        pending: flatItems.length - counted,
+        pct: flatItems.length > 0 ? Math.round(counted / flatItems.length * 100) : 0,
+        totalCost,
+        totalSale
+      };
+    }, [flatItems]);
+    const visibleItems = useMemo(() => {
+      const q = search.trim().toLowerCase();
+      return flatItems.filter(({ supplier, product }) => {
+        const done = Boolean(product?.inventoryCount?.countedAt);
+        if (statusFilter === "counted" && !done) return false;
+        if (statusFilter === "pending" && done) return false;
+        if (supplierFilter !== "ALL" && supplier.id !== supplierFilter) return false;
+        if (!q) return true;
+        const codes = [
+          product.box?.barcode,
+          product.package?.barcode,
+          product.unitLevel?.barcode
+        ].filter(Boolean).join(" ").toLowerCase();
+        return (product.name || "").toLowerCase().includes(q) || (supplier.name || "").toLowerCase().includes(q) || codes.includes(q);
+      });
+    }, [flatItems, search, supplierFilter, statusFilter]);
+    const handleExportCsv = () => {
+      const rows = [
+        [
+          "Proveedor",
+          "Producto",
+          "Empaque",
+          "Cajas/Mayor",
+          "Paquetes",
+          "Unidades",
+          "Resumen Conteo",
+          "Costo Compra (RD$)",
+          "Valor Total Costo (RD$)",
+          "Valor Venta (RD$)",
+          "Ubicaci\xF3n",
+          "Contado Por",
+          "Fecha"
+        ]
+      ];
+      flatItems.forEach(({ supplier, product }) => {
+        const ic = product?.inventoryCount;
+        if (!ic || !ic.countedAt) return;
+        rows.push([
+          supplier.name,
+          product.name,
+          product.unit || "caja",
+          ic.boxes || 0,
+          ic.packages || 0,
+          ic.units || 0,
+          ic.summaryText || "",
+          Number(product.defaultPrice || 0).toFixed(2),
+          Number(ic.valueCost || 0).toFixed(2),
+          Number(ic.valueSale || 0).toFixed(2),
+          ic.location || "",
+          ic.countedBy || "",
+          (ic.countedAt || "").slice(0, 19).replace("T", " ")
+        ]);
+      });
+      const csv = "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ebenezer-inventario-fisico-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    };
+    const handleApplyToOfficialInventory = async () => {
+      const countedItems = flatItems.filter((x) => Boolean(x.product?.inventoryCount?.countedAt));
+      if (countedItems.length === 0) {
+        setApplyMsg({
+          type: "warn",
+          text: "Todav\xEDa no hay productos contados para pasar al Inventario Oficial."
+        });
+        return;
+      }
+      if (!window.confirm(
+        `\xBFPasar los ${countedItems.length} productos contados al Inventario Oficial (Existencias y POS)?
+
+Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo y precios.`
+      )) {
+        return;
+      }
+      try {
+        setApplying(true);
+        setApplyMsg(null);
+        let created = 0;
+        let updated = 0;
+        let nextNum = products.length + 1;
+        for (const { supplier, product } of countedItems) {
+          const ic = product.inventoryCount;
+          const primaryBarcode = (product.box?.barcode || "").trim() || (product.hasPackages ? (product.package?.barcode || "").trim() : "") || (product.hasUnits ? (product.unitLevel?.barcode || "").trim() : "");
+          const salePrice = Number(product.box?.salePrice || 0);
+          const wholesalePrice = Number(product.box?.wholesalePrice || salePrice || 0);
+          const costPrice = Number(product.defaultPrice || 0);
+          const stockQty = Number(ic.totalBoxEquivalent ?? ic.boxes ?? 0);
+          const noteText = `Conteo f\xEDsico (${(ic.countedAt || "").slice(0, 10)}): ${ic.summaryText || stockQty}${ic.note ? ` \xB7 ${ic.note}` : ""}`;
+          const match = products.find((ep) => {
+            if (primaryBarcode && (ep.barcode || "").trim().toLowerCase() === primaryBarcode.toLowerCase()) {
+              return true;
+            }
+            return (ep.name || "").trim().toLowerCase() === (product.name || "").trim().toLowerCase() && (!ep.supplierId || ep.supplierId === supplier.id);
+          });
+          if (match) {
+            await api.updateProduct(match.id, {
+              sku: match.sku || `PROD-${String(nextNum++).padStart(3, "0")}`,
+              barcode: primaryBarcode || match.barcode || "",
+              name: product.name,
+              category: match.category || supplier.category || "Mercanc\xEDa para Reventa",
+              unit: product.unit || match.unit || "unidad",
+              costPrice: costPrice > 0 ? costPrice : match.costPrice || 0,
+              salePrice: salePrice > 0 ? salePrice : match.salePrice || 0,
+              wholesalePrice: wholesalePrice > 0 ? wholesalePrice : match.wholesalePrice || 0,
+              stock: stockQty,
+              minStock: match.minStock ?? 5,
+              location: ic.location || match.location || "Almac\xE9n Principal",
+              supplierId: supplier.id,
+              supplierName: supplier.name,
+              notes: noteText,
+              isActive: true
+            });
+            updated++;
+          } else {
+            await api.createProduct({
+              sku: `PROD-${String(nextNum++).padStart(3, "0")}`,
+              barcode: primaryBarcode,
+              name: product.name,
+              category: supplier.category || "Mercanc\xEDa para Reventa",
+              unit: product.unit || "unidad",
+              costPrice,
+              salePrice,
+              wholesalePrice,
+              stock: stockQty,
+              minStock: 5,
+              location: ic.location || "Almac\xE9n Principal",
+              supplierId: supplier.id,
+              supplierName: supplier.name,
+              notes: noteText,
+              isActive: true,
+              createdBy: currentUser?.name || "Administrador"
+            });
+            created++;
+          }
+        }
+        if (onRefresh) await onRefresh();
+        setApplyMsg({
+          type: "ok",
+          text: `Inventario oficial actualizado: ${created} producto(s) creados y ${updated} actualizados.`
+        });
+      } catch (err) {
+        setApplyMsg({
+          type: "err",
+          text: err.message || "Ocurri\xF3 un error al aplicar el conteo."
+        });
+      } finally {
+        setApplying(false);
+      }
+    };
+    return /* @__PURE__ */ jsxs("div", { className: "space-y-4", children: [
+      /* @__PURE__ */ jsxs("div", { className: "bg-slate-900 text-white rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4", children: [
+        /* @__PURE__ */ jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsx("div", { className: "text-xs font-extrabold uppercase tracking-wider text-emerald-300", children: "Toma de Inventario F\xEDsico en Vivo" }),
+          /* @__PURE__ */ jsxs("div", { className: "text-2xl sm:text-3xl font-black", children: [
+            fmtMoney(stats.totalCost),
+            /* @__PURE__ */ jsx("span", { className: "text-sm font-bold text-slate-300 ml-2", children: "a costo de compra" })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "text-xs sm:text-sm text-slate-300 font-semibold", children: [
+            stats.counted,
+            " de ",
+            stats.total,
+            " productos contados (",
+            stats.pct,
+            "%)",
+            stats.totalSale > 0 ? ` \xB7 Valor a venta: ${fmtMoney(stats.totalSale)}` : ""
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-2", children: [
+          /* @__PURE__ */ jsxs(
+            "a",
+            {
+              href: "./inventario/",
+              target: "_blank",
+              rel: "noopener noreferrer",
+              className: "flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold",
+              children: [
+                /* @__PURE__ */ jsx(ExternalLink, { className: "w-4 h-4" }),
+                /* @__PURE__ */ jsx("span", { children: "Abrir App M\xF3vil (/inventario/)" })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: handleExportCsv,
+              disabled: stats.counted === 0,
+              className: "flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-40",
+              children: [
+                /* @__PURE__ */ jsx(Download, { className: "w-4 h-4" }),
+                /* @__PURE__ */ jsx("span", { children: "Exportar Excel" })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: handleApplyToOfficialInventory,
+              disabled: applying || stats.counted === 0,
+              className: "flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-40",
+              children: [
+                /* @__PURE__ */ jsx(Check, { className: "w-4 h-4" }),
+                /* @__PURE__ */ jsx("span", { children: applying ? "Aplicando..." : "Pasar Conteo al Inventario Oficial" })
+              ]
+            }
+          )
+        ] })
+      ] }),
+      applyMsg && /* @__PURE__ */ jsx(
+        "div",
+        {
+          className: `p-3.5 rounded-xl text-sm font-bold ${applyMsg.type === "ok" ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : applyMsg.type === "warn" ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-rose-50 text-rose-800 border border-rose-200"}`,
+          children: applyMsg.text
+        }
+      ),
+      /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-12 gap-3", children: [
+        /* @__PURE__ */ jsxs("div", { className: "sm:col-span-6 relative", children: [
+          /* @__PURE__ */ jsx(Search, { className: "w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" }),
+          /* @__PURE__ */ jsx(
+            "input",
+            {
+              type: "text",
+              value: search,
+              onChange: (e) => setSearch(e.target.value),
+              placeholder: "Buscar producto, proveedor o c\xF3digo...",
+              className: "w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsx("div", { className: "sm:col-span-3", children: /* @__PURE__ */ jsxs(
+          "select",
+          {
+            value: supplierFilter,
+            onChange: (e) => setSupplierFilter(e.target.value),
+            className: "w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold",
+            children: [
+              /* @__PURE__ */ jsx("option", { value: "ALL", children: "Todos los proveedores" }),
+              suppliers.filter((s) => (s.products || []).length > 0).map((s) => /* @__PURE__ */ jsx("option", { value: s.id, children: s.name }, s.id))
+            ]
+          }
+        ) }),
+        /* @__PURE__ */ jsx("div", { className: "sm:col-span-3 flex gap-1.5", children: [
+          { id: "counted", label: `Contados (${stats.counted})` },
+          { id: "pending", label: `Pendientes (${stats.pending})` },
+          { id: "all", label: "Todos" }
+        ].map((f) => /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setStatusFilter(f.id),
+            className: `flex-1 px-2 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${statusFilter === f.id ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`,
+            children: f.label
+          },
+          f.id
+        )) })
+      ] }),
+      /* @__PURE__ */ jsx("div", { className: "bg-white rounded-2xl border border-slate-200 overflow-hidden", children: /* @__PURE__ */ jsx("div", { className: "overflow-x-auto", children: /* @__PURE__ */ jsxs("table", { className: "w-full text-left text-xs sm:text-sm", children: [
+        /* @__PURE__ */ jsx("thead", { className: "bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-xs", children: /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3", children: "Producto / Proveedor" }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-center", children: "Conteo F\xEDsico" }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Costo Unit." }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Valor Total (Costo)" }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3", children: "Contado Por / Ubicaci\xF3n" })
+        ] }) }),
+        /* @__PURE__ */ jsxs("tbody", { className: "divide-y divide-slate-100", children: [
+          visibleItems.map(({ supplier, product, idx }) => {
+            const ic = product.inventoryCount;
+            return /* @__PURE__ */ jsxs("tr", { className: "hover:bg-slate-50", children: [
+              /* @__PURE__ */ jsxs("td", { className: "px-4 py-3", children: [
+                /* @__PURE__ */ jsx("div", { className: "font-extrabold text-slate-900", children: product.name }),
+                /* @__PURE__ */ jsx("div", { className: "text-xs text-slate-500 font-semibold", children: supplier.name })
+              ] }),
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-center", children: ic?.countedAt ? /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold", children: ic.summaryText }) : /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold", children: "Pendiente" }) }),
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-bold text-slate-700", children: fmtMoney(product.defaultPrice) }),
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-extrabold text-slate-900", children: ic?.countedAt ? fmtMoney(ic.valueCost) : "\u2014" }),
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-xs text-slate-600 font-semibold", children: ic?.countedAt ? `${ic.countedBy || "Almac\xE9n"}${ic.location ? ` \xB7 ${ic.location}` : ""}` : "\u2014" })
+            ] }, `${supplier.id}-${idx}`);
+          }),
+          visibleItems.length === 0 && /* @__PURE__ */ jsx("tr", { children: /* @__PURE__ */ jsx("td", { colSpan: "5", className: "px-4 py-10 text-center text-slate-500 font-semibold", children: statusFilter === "counted" ? "A\xFAn no hay productos contados. Abre la app m\xF3vil /inventario/ para empezar el conteo." : "No se encontraron productos en este filtro." }) })
+        ] })
+      ] }) }) })
+    ] });
+  }
+
   // src/components/InventoryView.jsx
   var UNITS4 = [
     "unidad",
@@ -7817,13 +8157,30 @@ window.__EBENEZER_LUCIDE__ = {
           "button",
           {
             type: "button",
+            onClick: () => setSubTab("conteo"),
+            className: `px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${subTab === "conteo" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`,
+            children: "\u{1F4DD} Toma de Inventario"
+          }
+        ),
+        /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
             onClick: () => setSubTab("kardex"),
             className: `px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${subTab === "kardex" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`,
             children: "\u{1F4CB} Kardex (Entradas y Salidas de Mercanc\xEDa)"
           }
         )
       ] }),
-      subTab === "catalog" ? /* @__PURE__ */ jsxs(Fragment2, { children: [
+      subTab === "conteo" ? /* @__PURE__ */ jsx(
+        PhysicalInventoryPanel,
+        {
+          suppliers,
+          products,
+          currentUser,
+          onRefresh
+        }
+      ) : subTab === "catalog" ? /* @__PURE__ */ jsxs(Fragment2, { children: [
         /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-4 gap-3", children: [
           /* @__PURE__ */ jsxs("div", { className: "sm:col-span-2 relative", children: [
             /* @__PURE__ */ jsx(Search, { className: "w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" }),
@@ -14828,7 +15185,7 @@ window.__EBENEZER_LUCIDE__ = {
       Number(b.salePrice) > 0 || Number(b.wholesalePrice) > 0 || b.barcode && b.barcode.trim() || p.hasPackages && (Number(pk.salePrice) > 0 || pk.barcode && pk.barcode.trim()) || p.hasUnits && (Number(un.salePrice) > 0 || un.barcode && un.barcode.trim())
     );
   }
-  function fmtMoney(n) {
+  function fmtMoney2(n) {
     const num = Number(n || 0);
     return `RD$ ${num.toLocaleString("es-DO", {
       minimumFractionDigits: 2,
@@ -15106,7 +15463,9 @@ window.__EBENEZER_LUCIDE__ = {
           return;
         }
       }
+      const prevItem = editingIndex >= 0 ? (selectedSupplier.products || [])[editingIndex] : null;
       const updatedItem = {
+        ...prevItem && prevItem.inventoryCount ? { inventoryCount: prevItem.inventoryCount } : {},
         name: cleanName,
         unit: form.unit,
         defaultPrice: baseCost,
@@ -15216,7 +15575,7 @@ window.__EBENEZER_LUCIDE__ = {
         sale > 0 && /* @__PURE__ */ jsxs("span", { className: sale >= cost ? "text-emerald-700" : "text-rose-600", children: [
           "Normal: ",
           sale >= cost ? "+" : "",
-          fmtMoney(sale - cost),
+          fmtMoney2(sale - cost),
           " (",
           ((sale - cost) / cost * 100).toFixed(1),
           "%)"
@@ -15224,7 +15583,7 @@ window.__EBENEZER_LUCIDE__ = {
         whole > 0 && /* @__PURE__ */ jsxs("span", { className: whole >= cost ? "text-emerald-700" : "text-rose-600", children: [
           "Mayoreo: ",
           whole >= cost ? "+" : "",
-          fmtMoney(whole - cost),
+          fmtMoney2(whole - cost),
           " (",
           ((whole - cost) / cost * 100).toFixed(1),
           "%)"
@@ -15424,27 +15783,27 @@ window.__EBENEZER_LUCIDE__ = {
                     /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-1.5 text-[11px] font-bold", children: [
                       !hideCosts && Number(p.defaultPrice) > 0 && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200", children: [
                         "Compra: ",
-                        fmtMoney(p.defaultPrice),
+                        fmtMoney2(p.defaultPrice),
                         " / ",
                         unitLabel(p.unit)
                       ] }),
                       p.box && (Number(p.box.salePrice) > 0 || Number(p.box.wholesalePrice) > 0) && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200", children: [
                         unitLabel(p.unit),
                         ": ",
-                        fmtMoney(p.box.salePrice),
-                        Number(p.box.wholesalePrice) > 0 ? ` \xB7 May ${fmtMoney(p.box.wholesalePrice)}` : ""
+                        fmtMoney2(p.box.salePrice),
+                        Number(p.box.wholesalePrice) > 0 ? ` \xB7 May ${fmtMoney2(p.box.wholesalePrice)}` : ""
                       ] }),
                       p.hasPackages && p.package && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200", children: [
                         p.package.qtyPerBox,
                         " ",
                         p.package.label || "Paq",
-                        Number(p.package.salePrice) > 0 ? `: ${fmtMoney(p.package.salePrice)}` : ""
+                        Number(p.package.salePrice) > 0 ? `: ${fmtMoney2(p.package.salePrice)}` : ""
                       ] }),
                       p.hasUnits && p.unitLevel && /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800", children: [
                         p.unitLevel.qtyPerParent,
                         " ",
                         p.unitLevel.label || "Und",
-                        Number(p.unitLevel.salePrice) > 0 ? `: ${fmtMoney(p.unitLevel.salePrice)}` : ""
+                        Number(p.unitLevel.salePrice) > 0 ? `: ${fmtMoney2(p.unitLevel.salePrice)}` : ""
                       ] })
                     ] })
                   ]
@@ -15594,7 +15953,7 @@ window.__EBENEZER_LUCIDE__ = {
                 ] }),
                 !hideCosts && /* @__PURE__ */ jsxs("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: [
                   "Costo: ",
-                  fmtMoney(baseCost)
+                  fmtMoney2(baseCost)
                 ] })
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3", children: [
@@ -15681,7 +16040,7 @@ window.__EBENEZER_LUCIDE__ = {
                   "2. Venta por ",
                   form.pkgLabel || "Paquete"
                 ] }),
-                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: pkgQtyNum > 0 ? `Costo/${form.pkgLabel || "Paq"}: ${fmtMoney(pkgCost)}` : "Indica cantidad" })
+                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: pkgQtyNum > 0 ? `Costo/${form.pkgLabel || "Paq"}: ${fmtMoney2(pkgCost)}` : "Indica cantidad" })
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: [
                 /* @__PURE__ */ jsxs("div", { children: [
@@ -15797,7 +16156,7 @@ window.__EBENEZER_LUCIDE__ = {
                   "3. Venta por ",
                   form.unitName || "Unidad"
                 ] }),
-                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: totalUnitsPerBox > 0 ? `Costo/${form.unitName || "Und"}: ${fmtMoney(unitCost)}` : "Indica cantidad" })
+                !hideCosts && /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold", children: totalUnitsPerBox > 0 ? `Costo/${form.unitName || "Und"}: ${fmtMoney2(unitCost)}` : "Indica cantidad" })
               ] }),
               /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: [
                 /* @__PURE__ */ jsxs("div", { children: [
