@@ -931,8 +931,9 @@
       </div>
 
       <div class="card" style="margin-top:10px;">
-        <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;">
-          Conteos por Colaborador
+        <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>Conteos por Colaborador (toca uno para ver qué contó)</span>
+          <button type="button" class="tbtn hidden" id="clearCollabFilterBtn">Ver todos</button>
         </div>
         <div id="sumByCollaborator"></div>
       </div>
@@ -945,8 +946,8 @@
       </div>
 
       <div class="card" style="margin-top:10px;">
-        <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;">
-          Detalle de Productos Contados
+        <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="sumDetailTitle">Detalle de Productos Contados (Quién contabilizó qué)</span>
         </div>
         <div id="sumCountedItems"></div>
       </div>
@@ -998,6 +999,7 @@
       let adminHideCosts = localStorage.getItem(HIDE_COST_KEY) === 'true'
       let hideCosts = true
       let statusFilter = 'all'
+      let summaryCollabFilter = 'ALL'
       let activeTab = 'count' // 'count' | 'summary'
       let activeTarget = null
       let countMode = 'set'
@@ -2217,6 +2219,38 @@
       })
 
       // ===================== SUMMARY & EXPORT =====================
+      function formatHistoryEntries(ic, prod) {
+        const hist = Array.isArray(ic?.history) ? ic.history : []
+        if (hist.length === 0) {
+          return ic?.countedBy ? [ic.countedBy] : ['Sin nombre']
+        }
+        return hist.map((h) => {
+          const parts = []
+          if (Number(h.boxes || 0) > 0) parts.push(h.boxes + ' ' + unitPlural(prod.unit))
+          if (Number(h.packages || 0) > 0) parts.push(h.packages + ' ' + (prod.package?.label || 'Paq'))
+          if (Number(h.units || 0) > 0) parts.push(h.units + ' ' + (prod.unitLevel?.label || 'Und'))
+          const qtyStr = parts.length > 0 ? parts.join(' + ') : '0'
+          const sign = h.mode === 'add' ? '+' : '='
+          const loc = h.location ? ' [' + h.location + ']' : ''
+          return (h.by || 'Sin nombre') + ' (' + sign + qtyStr + loc + ')'
+        })
+      }
+
+      function getProductContributors(ic) {
+        const set = new Set()
+        if (Array.isArray(ic?.history) && ic.history.length > 0) {
+          ic.history.forEach((h) => { if (h.by) set.add(h.by) })
+        }
+        if (ic?.countedBy) set.add(ic.countedBy)
+        if (set.size === 0) set.add('Sin nombre')
+        return Array.from(set)
+      }
+
+      document.getElementById('clearCollabFilterBtn').addEventListener('click', () => {
+        summaryCollabFilter = 'ALL'
+        renderSummary()
+      })
+
       function renderSummary() {
         if (!isAdminUser()) return
         const all = getAllFlatProducts()
@@ -2238,34 +2272,44 @@
         document.getElementById('sumCounted').textContent = counted.length + ' / ' + all.length
         document.getElementById('sumPending').textContent = String(all.length - counted.length)
 
-        // Conteos por colaborador
+        // Conteos por colaborador (usando todos los participantes en el historial)
         const byCollabEl = document.getElementById('sumByCollaborator')
+        const clearCollabBtn = document.getElementById('clearCollabFilterBtn')
+        clearCollabBtn.classList.toggle('hidden', summaryCollabFilter === 'ALL')
         byCollabEl.innerHTML = ''
         const collabMap = {}
         counted.forEach(({ product }) => {
-          const who = product.inventoryCount?.countedBy || 'Sin nombre'
-          if (!collabMap[who]) collabMap[who] = { count: 0, cost: 0, sale: 0 }
-          collabMap[who].count++
-          collabMap[who].cost += Number(product.inventoryCount?.valueCost || 0)
-          collabMap[who].sale += Number(product.inventoryCount?.valueSale || 0)
+          const ic = product.inventoryCount
+          const people = getProductContributors(ic)
+          people.forEach((who) => {
+            if (!collabMap[who]) collabMap[who] = { count: 0, cost: 0, sale: 0 }
+            collabMap[who].count++
+            collabMap[who].cost += Number(ic?.valueCost || 0)
+            collabMap[who].sale += Number(ic?.valueSale || 0)
+          })
         })
         const collabEntries = Object.entries(collabMap).sort((a, b) => b[1].count - a[1].count)
         if (collabEntries.length === 0) {
           byCollabEl.innerHTML = '<div class="empty">Aún no hay conteos registrados por colaboradores.</div>'
         } else {
           collabEntries.forEach(([who, st]) => {
+            const isActive = summaryCollabFilter === who
             const row = document.createElement('div')
             row.className = 'prod-row'
-            row.style.cursor = 'default'
+            row.style.background = isActive ? '#eff6ff' : ''
             row.innerHTML =
               '<div class="prod-top">' +
-                '<div class="prod-name">' + escapeHtml(who) + '</div>' +
-                '<span class="badge ok">' + st.count + (st.count === 1 ? ' producto' : ' productos') + '</span>' +
+                '<div class="prod-name">' + (isActive ? '▸ ' : '') + escapeHtml(who) + '</div>' +
+                '<span class="badge ' + (isActive ? 'blue' : 'ok') + '">' + st.count + (st.count === 1 ? ' producto' : ' productos') + '</span>' +
               '</div>' +
               '<div class="prod-sup">' +
                 (!hideCosts ? 'Costo: <b>' + fmtMoney(st.cost) + '</b> · ' : '') +
                 'Venta: <b style="color:#065f46;">' + fmtMoney(st.sale) + '</b>' +
               '</div>'
+            row.addEventListener('click', () => {
+              summaryCollabFilter = isActive ? 'ALL' : who
+              renderSummary()
+            })
             byCollabEl.appendChild(row)
           })
         }
@@ -2293,24 +2337,38 @@
         })
 
         const itemsEl = document.getElementById('sumCountedItems')
+        const detailTitle = document.getElementById('sumDetailTitle')
+        const filteredCounted = summaryCollabFilter === 'ALL'
+          ? counted
+          : counted.filter(({ product }) => getProductContributors(product.inventoryCount).includes(summaryCollabFilter))
+
+        detailTitle.textContent = summaryCollabFilter === 'ALL'
+          ? 'Detalle de Productos Contados (' + filteredCounted.length + ')'
+          : 'Productos contados por: ' + summaryCollabFilter + ' (' + filteredCounted.length + ')'
+
         itemsEl.innerHTML = ''
-        if (counted.length === 0) {
-          itemsEl.innerHTML = '<div class="empty">Todavía no has contado ningún producto.</div>'
+        if (filteredCounted.length === 0) {
+          itemsEl.innerHTML = '<div class="empty">Todavía no hay productos contados en este filtro.</div>'
           return
         }
-        counted
+        filteredCounted
           .sort((a, b) => (b.product.inventoryCount.countedAt || '').localeCompare(a.product.inventoryCount.countedAt || ''))
           .forEach(({ supplier, product, index }) => {
             const ic = product.inventoryCount
+            const histStr = formatHistoryEntries(ic, product).join(' · ')
+            const dt = (ic.countedAt || '').slice(0, 16).replace('T', ' ')
             const row = document.createElement('div')
             row.className = 'prod-row'
             row.innerHTML =
               '<div class="prod-top">' +
                 '<div>' +
                   '<div class="prod-name">' + escapeHtml(product.name) + '</div>' +
-                  '<div class="prod-sup">' + escapeHtml(supplier.name) + (ic.countedBy ? ' · ' + escapeHtml(ic.countedBy) : '') + (ic.location ? ' · ' + escapeHtml(ic.location) : '') + '</div>' +
+                  '<div class="prod-sup">' + escapeHtml(supplier.name) + (ic.location ? ' · ' + escapeHtml(ic.location) : '') + (dt ? ' · ' + escapeHtml(dt) : '') + '</div>' +
                 '</div>' +
                 '<span class="badge ok">' + escapeHtml(ic.summaryText) + '</span>' +
+              '</div>' +
+              '<div style="font-size:11px;font-weight:800;color:#1e40af;background:#eff6ff;padding:4px 8px;border-radius:7px;border:1px solid #bfdbfe;">' +
+                'Contabilizado por: ' + escapeHtml(histStr) +
               '</div>' +
               '<div class="prod-sup">' +
                 (!hideCosts ? 'Costo: <b>' + fmtMoney(ic.valueCost) + '</b> · ' : '') +
@@ -2322,7 +2380,7 @@
       }
 
       document.getElementById('exportCsvBtn').addEventListener('click', () => {
-        const rows = [['Proveedor', 'Producto', 'Empaque', 'Cajas/Mayor', 'Paquetes', 'Unidades', 'Resumen Conteo', 'Costo Compra (RD$)', 'Valor Total Costo (RD$)', 'Valor Venta (RD$)', 'Ubicación', 'Contado Por', 'Fecha']]
+        const rows = [['Proveedor', 'Producto', 'Empaque', 'Cajas/Mayor', 'Paquetes', 'Unidades', 'Resumen Conteo', 'Costo Compra (RD$)', 'Valor Total Costo (RD$)', 'Valor Venta (RD$)', 'Ubicación', 'Contabilizado Por (Detalle)', 'Fecha']]
         getAllFlatProducts().forEach(({ supplier, product }) => {
           if (!isCounted(product)) return
           const ic = product.inventoryCount
@@ -2338,7 +2396,7 @@
             hideCosts ? '' : Number(ic.valueCost || 0).toFixed(2),
             Number(ic.valueSale || 0).toFixed(2),
             ic.location || '',
-            ic.countedBy || '',
+            formatHistoryEntries(ic, product).join(' | '),
             (ic.countedAt || '').slice(0, 19).replace('T', ' '),
           ])
         })

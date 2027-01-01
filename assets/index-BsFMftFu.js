@@ -7088,6 +7088,7 @@ window.__EBENEZER_LUCIDE__ = {
   }) {
     const [search, setSearch] = useState("");
     const [supplierFilter, setSupplierFilter] = useState("ALL");
+    const [collabFilter, setCollabFilter] = useState("ALL");
     const [statusFilter, setStatusFilter] = useState("counted");
     const [applying, setApplying] = useState(false);
     const [applyMsg, setApplyMsg] = useState(null);
@@ -7121,22 +7122,50 @@ window.__EBENEZER_LUCIDE__ = {
         totalSale
       };
     }, [flatItems]);
+    const collaborators = useMemo(() => {
+      const map = {};
+      flatItems.forEach(({ product }) => {
+        const ic = product?.inventoryCount;
+        if (!ic?.countedAt) return;
+        const set = /* @__PURE__ */ new Set();
+        if (Array.isArray(ic.history) && ic.history.length > 0) {
+          ic.history.forEach((h) => {
+            if (h.by) set.add(h.by);
+          });
+        }
+        if (ic.countedBy) set.add(ic.countedBy);
+        if (set.size === 0) set.add("Sin nombre");
+        set.forEach((w) => {
+          map[w] = (map[w] || 0) + 1;
+        });
+      });
+      return Object.entries(map).sort((a, b) => b[1] - a[1]);
+    }, [flatItems]);
     const visibleItems = useMemo(() => {
       const q = search.trim().toLowerCase();
       return flatItems.filter(({ supplier, product }) => {
-        const done = Boolean(product?.inventoryCount?.countedAt);
+        const ic = product?.inventoryCount;
+        const done = Boolean(ic?.countedAt);
         if (statusFilter === "counted" && !done) return false;
         if (statusFilter === "pending" && done) return false;
         if (supplierFilter !== "ALL" && supplier.id !== supplierFilter) return false;
+        if (collabFilter !== "ALL") {
+          const people = /* @__PURE__ */ new Set();
+          if (Array.isArray(ic?.history)) ic.history.forEach((h) => {
+            if (h.by) people.add(h.by);
+          });
+          if (ic?.countedBy) people.add(ic.countedBy);
+          if (!people.has(collabFilter)) return false;
+        }
         if (!q) return true;
         const codes = [
           product.box?.barcode,
           product.package?.barcode,
           product.unitLevel?.barcode
         ].filter(Boolean).join(" ").toLowerCase();
-        return (product.name || "").toLowerCase().includes(q) || (supplier.name || "").toLowerCase().includes(q) || codes.includes(q);
+        return (product.name || "").toLowerCase().includes(q) || (supplier.name || "").toLowerCase().includes(q) || (ic?.countedBy || "").toLowerCase().includes(q) || codes.includes(q);
       });
-    }, [flatItems, search, supplierFilter, statusFilter]);
+    }, [flatItems, search, supplierFilter, collabFilter, statusFilter]);
     const handleExportCsv = () => {
       const rows = [
         [
@@ -7349,6 +7378,33 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
           children: applyMsg.text
         }
       ),
+      collaborators.length > 0 && /* @__PURE__ */ jsxs("div", { className: "bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center gap-2", children: [
+        /* @__PURE__ */ jsx("span", { className: "text-xs font-extrabold text-slate-600 uppercase", children: "Filtrar por colaborador:" }),
+        /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setCollabFilter("ALL"),
+            className: `px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${collabFilter === "ALL" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`,
+            children: "Todos"
+          }
+        ),
+        collaborators.map(([who, cnt]) => /* @__PURE__ */ jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => setCollabFilter(collabFilter === who ? "ALL" : who),
+            className: `px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer ${collabFilter === who ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-800 border border-blue-200"}`,
+            children: [
+              who,
+              " (",
+              cnt,
+              ")"
+            ]
+          },
+          who
+        ))
+      ] }),
       /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-12 gap-3", children: [
         /* @__PURE__ */ jsxs("div", { className: "sm:col-span-6 relative", children: [
           /* @__PURE__ */ jsx(Search, { className: "w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" }),
@@ -7411,7 +7467,16 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-bold text-slate-700", children: fmtMoney(product.defaultPrice) }),
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-extrabold text-slate-900", children: ic?.countedAt ? fmtMoney(ic.valueCost) : "\u2014" }),
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-extrabold text-emerald-700", children: ic?.countedAt ? Number(ic.valueSale) > 0 ? fmtMoney(ic.valueSale) : "Sin precio" : "\u2014" }),
-              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-xs text-slate-600 font-semibold", children: ic?.countedAt ? `${ic.countedBy || "Almac\xE9n"}${ic.location ? ` \xB7 ${ic.location}` : ""}` : "\u2014" })
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-xs text-slate-600 font-semibold", children: ic?.countedAt ? /* @__PURE__ */ jsxs("div", { className: "space-y-0.5", children: [
+                /* @__PURE__ */ jsx("div", { className: "font-extrabold text-blue-800", children: Array.isArray(ic.history) && ic.history.length > 0 ? ic.history.map((h) => {
+                  const pts = [];
+                  if (Number(h.boxes || 0) > 0) pts.push(`${h.boxes}`);
+                  if (Number(h.packages || 0) > 0) pts.push(`${h.packages}p`);
+                  if (Number(h.units || 0) > 0) pts.push(`${h.units}u`);
+                  return `${h.by || "Sin nombre"} (${h.mode === "add" ? "+" : "="}${pts.join("+") || "0"})`;
+                }).join(" \xB7 ") : ic.countedBy || "Almac\xE9n" }),
+                ic.location && /* @__PURE__ */ jsx("div", { className: "text-slate-500", children: ic.location })
+              ] }) : "\u2014" })
             ] }, `${supplier.id}-${idx}`);
           }),
           visibleItems.length === 0 && /* @__PURE__ */ jsx("tr", { children: /* @__PURE__ */ jsx("td", { colSpan: "6", className: "px-4 py-10 text-center text-slate-500 font-semibold", children: statusFilter === "counted" ? "A\xFAn no hay productos contados. Abre la app m\xF3vil /inventario/ para empezar el conteo." : "No se encontraron productos en este filtro." }) })
