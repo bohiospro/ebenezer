@@ -6529,6 +6529,10 @@ window.__EBENEZER_LUCIDE__ = {
       try {
         const userObj = await api.authenticateUser(username, password);
         if (userObj) {
+          if (userObj.role === "inventario") {
+            window.location.href = "./inventario/";
+            return;
+          }
           onLoginSuccess(remember, userObj);
         } else {
           setError("Usuario o PIN/contrase\xF1a incorrectos. Intenta nuevamente.");

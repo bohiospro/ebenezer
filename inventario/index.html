@@ -538,6 +538,36 @@
     .empty { padding: 28px 16px; text-align: center; color: #64748b; font-size: 14px; font-weight: 600; }
     .hidden { display: none !important; }
 
+    /* Login & Name gate */
+    .auth-wrap {
+      max-width: 420px;
+      margin: 26px auto;
+      padding: 0 12px;
+    }
+    .auth-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 28px rgba(15,23,42,.08);
+    }
+    .auth-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+    }
+    .auth-title { text-align: center; font-size: 21px; font-weight: 900; color: #0f172a; margin: 0; }
+    .auth-sub { text-align: center; font-size: 13px; font-weight: 600; color: #64748b; margin: 6px 0 18px; }
+    .tbtn.danger { background: #9f1239; border-color: #9f1239; color: #fff; }
+
     @media print {
       .topbar, .main-tabs, .no-print { display: none !important; }
       body { background: #fff; padding: 0; }
@@ -552,17 +582,53 @@
       <div class="brand-title">Ebenezer · Inventario</div>
       <div class="brand-sub">
         <span class="sync-dot" id="syncDot"></span>
-        <span id="syncText">Conectando...</span>
+        <span id="syncText">Inicia sesión</span>
       </div>
     </div>
     <div class="top-actions">
-      <button type="button" class="tbtn" id="toggleCostBtn">Ocultar costos</button>
+      <button type="button" class="tbtn hidden" id="toggleCostBtn">Ocultar costos</button>
       <button type="button" class="tbtn warn hidden" id="syncPendingBtn">Subir (0)</button>
       <button type="button" class="tbtn primary" id="installBtn">Instalar</button>
+      <button type="button" class="tbtn danger hidden" id="logoutBtn">Salir</button>
     </div>
   </header>
 
-  <main class="container">
+  <!-- PANTALLA DE LOGIN -->
+  <section class="auth-wrap" id="viewLogin">
+    <form class="auth-card" id="loginForm">
+      <div class="auth-logo">E</div>
+      <h1 class="auth-title">Toma de Inventario</h1>
+      <p class="auth-sub">Ingresa tu usuario y contraseña para continuar</p>
+      <div class="notice" id="loginNotice" style="margin-bottom:12px;"></div>
+      <div class="field" style="margin-top:0;">
+        <label for="loginUser">Usuario</label>
+        <input type="text" id="loginUser" class="input" required autocomplete="username" autocapitalize="none" placeholder="Ej. inv1 o jose" />
+      </div>
+      <div class="field">
+        <label for="loginPin">Contraseña / PIN</label>
+        <input type="password" id="loginPin" class="input" required autocomplete="current-password" inputmode="numeric" placeholder="••••" />
+      </div>
+      <button type="submit" class="btn-save" id="loginBtn" style="width:100%;margin-top:16px;">Entrar</button>
+    </form>
+  </section>
+
+  <!-- PANTALLA DE NOMBRE DEL COLABORADOR -->
+  <section class="auth-wrap hidden" id="viewAskName">
+    <form class="auth-card" id="askNameForm">
+      <div class="auth-logo" style="background:#2563eb;">👤</div>
+      <h1 class="auth-title">¿Cuál es tu nombre?</h1>
+      <p class="auth-sub" id="askNameSub">Escribe tu nombre para registrar quién contó cada producto.</p>
+      <div class="notice" id="askNameNotice" style="margin-bottom:12px;"></div>
+      <div class="field" style="margin-top:0;">
+        <label for="collabFullName">Tu nombre y apellido *</label>
+        <input type="text" id="collabFullName" class="input" required minlength="2" placeholder="Ej. Carlos Pérez" />
+      </div>
+      <button type="submit" class="btn-next" style="width:100%;margin-top:16px;">Comenzar a Contar →</button>
+      <button type="button" class="back-btn" id="cancelNameBtn" style="width:100%;margin-top:8px;">Cambiar de usuario</button>
+    </form>
+  </section>
+
+  <main class="container hidden" id="appMain">
     <div class="install-help no-print" id="installHelp">
       <b>Instalar en tu teléfono:</b><br />
       • <b>Android (Chrome):</b> Menú (⋮) → <b>"Instalar aplicación"</b> o <b>"Agregar a pantalla principal"</b>.<br />
@@ -570,9 +636,12 @@
     </div>
 
     <div class="person-strip no-print">
-      <span>Contando como:</span>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <input type="text" id="counterNameInput" class="person-input" placeholder="Tu nombre (ej. José)" />
+      <div style="min-width:0;">
+        <span style="color:#64748b;">Contando como:</span>
+        <strong id="activeUserLabel" style="color:#0f172a;margin-left:4px;">—</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;shrink:0;">
+        <span class="badge blue" id="activeRoleBadge">Colaborador</span>
         <button type="button" class="tbtn" id="refreshBtn" title="Actualizar desde la nube">↻</button>
       </div>
     </div>
@@ -863,6 +932,13 @@
 
       <div class="card" style="margin-top:10px;">
         <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;">
+          Conteos por Colaborador
+        </div>
+        <div id="sumByCollaborator"></div>
+      </div>
+
+      <div class="card" style="margin-top:10px;">
+        <div style="padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:900;color:#0f172a;">
           Avance por Proveedor
         </div>
         <div id="sumBySupplier"></div>
@@ -885,7 +961,7 @@
       const CACHE_KEY = 'ebenezer_inventario_suppliers_v1'
       const QUEUE_KEY = 'ebenezer_inventario_queue_v1'
       const HIDE_COST_KEY = 'ebenezer_inventario_hide_cost_v1'
-      const PERSON_KEY = 'ebenezer_inventario_person_v1'
+      const SESSION_KEY = 'ebenezer_inventario_session_v1'
 
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -915,21 +991,50 @@
       })
 
       // State
+      let currentSession = null // { username, role, personName, displayLabel }
+      let pendingAuthUser = null // { username, role, name } waiting for collaborator name
       let suppliers = []
-      let pendingQueue = [] // [{ supplierId, prodName, mode, boxes, packages, units, location, note, extraUnitOn, countedBy, timestamp }]
-      let hideCosts = localStorage.getItem(HIDE_COST_KEY) === 'true'
+      let pendingQueue = []
+      let adminHideCosts = localStorage.getItem(HIDE_COST_KEY) === 'true'
+      let hideCosts = true
       let statusFilter = 'all'
       let activeTab = 'count' // 'count' | 'summary'
-      let activeTarget = null // { supplierId, prodIndex, scannedLevel }
-      let countMode = 'set' // 'add' | 'set'
+      let activeTarget = null
+      let countMode = 'set'
       let manualExtraUnits = false
+
+      function isAdminUser() {
+        return Boolean(currentSession && currentSession.role === 'admin')
+      }
+      function getEffectiveHideCosts() {
+        return !isAdminUser() || adminHideCosts
+      }
+      function getCounterSignature() {
+        if (!currentSession) return 'Almacén'
+        return currentSession.displayLabel || currentSession.personName || currentSession.username
+      }
 
       // DOM refs
       const syncDot = document.getElementById('syncDot')
       const syncText = document.getElementById('syncText')
       const toggleCostBtn = document.getElementById('toggleCostBtn')
       const syncPendingBtn = document.getElementById('syncPendingBtn')
-      const counterNameInput = document.getElementById('counterNameInput')
+      const logoutBtn = document.getElementById('logoutBtn')
+      const viewLogin = document.getElementById('viewLogin')
+      const viewAskName = document.getElementById('viewAskName')
+      const appMain = document.getElementById('appMain')
+      const loginForm = document.getElementById('loginForm')
+      const loginUser = document.getElementById('loginUser')
+      const loginPin = document.getElementById('loginPin')
+      const loginBtn = document.getElementById('loginBtn')
+      const loginNotice = document.getElementById('loginNotice')
+      const askNameForm = document.getElementById('askNameForm')
+      const askNameSub = document.getElementById('askNameSub')
+      const collabFullName = document.getElementById('collabFullName')
+      const askNameNotice = document.getElementById('askNameNotice')
+      const cancelNameBtn = document.getElementById('cancelNameBtn')
+      const activeUserLabel = document.getElementById('activeUserLabel')
+      const activeRoleBadge = document.getElementById('activeRoleBadge')
       const globalNotice = document.getElementById('globalNotice')
       const mainTabsBar = document.getElementById('mainTabsBar')
       const tabCountBtn = document.getElementById('tabCountBtn')
@@ -999,9 +1104,156 @@
       const saveCountNextBtn = document.getElementById('saveCountNextBtn')
       const clearCountBtn = document.getElementById('clearCountBtn')
 
-      counterNameInput.value = localStorage.getItem(PERSON_KEY) || 'José'
-      counterNameInput.addEventListener('input', () => {
-        localStorage.setItem(PERSON_KEY, counterNameInput.value.trim() || 'Almacén')
+      function saveSession(sess) {
+        currentSession = sess
+        try {
+          if (sess) localStorage.setItem(SESSION_KEY, JSON.stringify(sess))
+          else localStorage.removeItem(SESSION_KEY)
+        } catch {}
+      }
+
+      function loadSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY)
+          if (!raw) return null
+          const s = JSON.parse(raw)
+          if (s && s.username && s.role && s.personName) return s
+        } catch {}
+        return null
+      }
+
+      function applyRolePermissions() {
+        const admin = isAdminUser()
+        hideCosts = getEffectiveHideCosts()
+
+        toggleCostBtn.classList.toggle('hidden', !admin)
+        logoutBtn.classList.toggle('hidden', !currentSession)
+        mainTabsBar.classList.toggle('hidden', !admin)
+
+        if (!admin && activeTab === 'summary') {
+          activeTab = 'count'
+          tabCountBtn.classList.add('active')
+          tabSummaryBtn.classList.remove('active')
+        }
+
+        if (currentSession) {
+          activeUserLabel.textContent = currentSession.displayLabel || currentSession.personName
+          activeRoleBadge.textContent = admin ? 'Administrador' : 'Colaborador (' + currentSession.username + ')'
+          activeRoleBadge.className = 'badge ' + (admin ? 'ok' : 'blue')
+        }
+        applyCostVisibility()
+      }
+
+      function enterAppWithSession(sess) {
+        saveSession(sess)
+        viewLogin.classList.add('hidden')
+        viewAskName.classList.add('hidden')
+        appMain.classList.remove('hidden')
+        applyRolePermissions()
+        loadLocal()
+        if (suppliers.length > 0) {
+          populateSupplierDropdowns()
+          renderList()
+        }
+        showSection('list')
+        fetchFromSupabase()
+      }
+
+      function showLoginScreen() {
+        stopCamera()
+        saveSession(null)
+        pendingAuthUser = null
+        appMain.classList.add('hidden')
+        viewAskName.classList.add('hidden')
+        viewLogin.classList.remove('hidden')
+        logoutBtn.classList.add('hidden')
+        toggleCostBtn.classList.add('hidden')
+        syncPendingBtn.classList.add('hidden')
+        setSyncState('off', 'Inicia sesión')
+        loginPin.value = ''
+        clearNotice(loginNotice)
+      }
+
+      logoutBtn.addEventListener('click', () => {
+        if (pendingQueue.length > 0 && !confirm('Tienes ' + pendingQueue.length + ' conteos pendientes de subir. ¿Cerrar sesión de todas formas?')) return
+        showLoginScreen()
+      })
+
+      cancelNameBtn.addEventListener('click', showLoginScreen)
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        clearNotice(loginNotice)
+        const u = loginUser.value.trim().toLowerCase()
+        const p = loginPin.value.trim()
+        if (!u || !p) {
+          showNotice(loginNotice, 'err', 'Escribe tu usuario y contraseña.')
+          return
+        }
+        loginBtn.disabled = true
+        loginBtn.textContent = 'Verificando...'
+        try {
+          const res = await fetch(
+            SUPABASE_URL + '/rest/v1/staff_users?select=id,name,username,pin,role,is_active&is_active=eq.true',
+            { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } }
+          )
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          const rows = await res.json()
+          const match = (rows || []).find(
+            (r) => String(r.username || '').trim().toLowerCase() === u && String(r.pin || '').trim() === p
+          )
+          if (!match) {
+            showNotice(loginNotice, 'err', 'Usuario o contraseña incorrectos.')
+            loginBtn.disabled = false
+            loginBtn.textContent = 'Entrar'
+            return
+          }
+          if (match.role !== 'admin' && match.role !== 'inventario') {
+            showNotice(loginNotice, 'err', 'Este usuario no tiene permiso para Toma de Inventario.')
+            loginBtn.disabled = false
+            loginBtn.textContent = 'Entrar'
+            return
+          }
+
+          if (match.role === 'admin') {
+            enterAppWithSession({
+              username: match.username,
+              role: 'admin',
+              personName: match.name || 'José',
+              displayLabel: match.name || 'José (Admin)',
+            })
+          } else {
+            pendingAuthUser = match
+            viewLogin.classList.add('hidden')
+            viewAskName.classList.remove('hidden')
+            askNameSub.textContent = 'Cuenta "' + match.username + '" verificada. Escribe tu nombre para registrar quién contó cada producto.'
+            collabFullName.value = ''
+            clearNotice(askNameNotice)
+            setTimeout(() => collabFullName.focus(), 80)
+          }
+        } catch {
+          showNotice(loginNotice, 'err', 'Sin conexión para verificar el usuario. Revisa tu internet e intenta otra vez.')
+        } finally {
+          loginBtn.disabled = false
+          loginBtn.textContent = 'Entrar'
+        }
+      })
+
+      askNameForm.addEventListener('submit', (e) => {
+        e.preventDefault()
+        clearNotice(askNameNotice)
+        const fullName = collabFullName.value.trim()
+        if (fullName.length < 2) {
+          showNotice(askNameNotice, 'err', 'Por favor escribe tu nombre completo.')
+          return
+        }
+        if (!pendingAuthUser) return showLoginScreen()
+        enterAppWithSession({
+          username: pendingAuthUser.username,
+          role: 'inventario',
+          personName: fullName,
+          displayLabel: fullName + ' (' + pendingAuthUser.username + ')',
+        })
       })
 
       function fmtMoney(n) {
@@ -1128,18 +1380,20 @@
       }
 
       function applyCostVisibility() {
+        hideCosts = getEffectiveHideCosts()
         toggleCostBtn.textContent = hideCosts ? 'Ver costos' : 'Ocultar costos'
         document.getElementById('kpiCostCard').classList.toggle('hidden', hideCosts)
         document.getElementById('kpiSaleOnlyCard').classList.toggle('hidden', !hideCosts)
         document.getElementById('npCostWrap').classList.toggle('hidden', hideCosts)
-        if (activeTab === 'count' && !viewList.classList.contains('hidden')) renderList()
-        if (activeTab === 'summary') renderSummary()
-        if (!viewCount.classList.contains('hidden')) updatePreview()
+        if (currentSession && activeTab === 'count' && !viewList.classList.contains('hidden')) renderList()
+        if (currentSession && isAdminUser() && activeTab === 'summary') renderSummary()
+        if (currentSession && !viewCount.classList.contains('hidden')) updatePreview()
       }
 
       toggleCostBtn.addEventListener('click', () => {
-        hideCosts = !hideCosts
-        localStorage.setItem(HIDE_COST_KEY, String(hideCosts))
+        if (!isAdminUser()) return
+        adminHideCosts = !adminHideCosts
+        localStorage.setItem(HIDE_COST_KEY, String(adminHideCosts))
         applyCostVisibility()
       })
 
@@ -1413,11 +1667,12 @@
 
       // Views switching
       function showSection(sec) {
+        if (sec === 'summary' && !isAdminUser()) sec = 'list'
         viewList.classList.toggle('hidden', sec !== 'list')
         viewCount.classList.toggle('hidden', sec !== 'count')
         viewNewProd.classList.toggle('hidden', sec !== 'new')
         viewSummary.classList.toggle('hidden', sec !== 'summary')
-        mainTabsBar.classList.toggle('hidden', sec === 'count' || sec === 'new')
+        mainTabsBar.classList.toggle('hidden', !isAdminUser() || sec === 'count' || sec === 'new')
         if (sec !== 'list') stopCamera()
         window.scrollTo({ top: 0, behavior: 'instant' })
       }
@@ -1430,6 +1685,7 @@
         showSection('list')
       })
       tabSummaryBtn.addEventListener('click', () => {
+        if (!isAdminUser()) return
         activeTab = 'summary'
         tabSummaryBtn.classList.add('active')
         tabCountBtn.classList.remove('active')
@@ -1481,7 +1737,7 @@
             if (!hideCosts && Number(ic.valueCost) > 0) {
               pills.push('<span class="pill val">Costo: ' + fmtMoney(ic.valueCost) + '</span>')
             }
-            if (Number(ic.valueSale) > 0) {
+            if (isAdminUser() && Number(ic.valueSale) > 0) {
               pills.push('<span class="pill sale">Venta: ' + fmtMoney(ic.valueSale) + '</span>')
             } else if (Number(product.box?.salePrice || 0) <= 0) {
               pills.push('<span class="pill noprice">Sin precio venta</span>')
@@ -1652,7 +1908,7 @@
           existingBanner.classList.remove('hidden')
           existingBanner.textContent = 'Ya contado: ' + (ic.summaryText || '0') + (ic.countedBy ? ' · por ' + ic.countedBy : '') + (ic.location ? ' (' + ic.location + ')' : '')
           modeSwitch.classList.remove('hidden')
-          clearCountBtn.classList.remove('hidden')
+          clearCountBtn.classList.toggle('hidden', !isAdminUser())
           inLocation.value = ic.location || ''
           inNote.value = ic.note || ''
           setMode('add')
@@ -1744,7 +2000,7 @@
         if (!hideCosts && val.valueCost > 0) {
           subParts.push('Costo: ' + fmtMoney(val.valueCost))
         }
-        if (val.valueSale > 0) {
+        if (isAdminUser() && val.valueSale > 0) {
           subParts.push('Venta: ' + fmtMoney(val.valueSale))
         }
         previewSub.textContent = subParts.join(' · ')
@@ -1798,7 +2054,7 @@
             : null,
           location: inLocation.value.trim(),
           note: inNote.value.trim(),
-          countedBy: counterNameInput.value.trim() || 'Almacén',
+          countedBy: getCounterSignature(),
           timestamp: new Date().toISOString(),
         }
 
@@ -1938,7 +2194,7 @@
           units: 0,
           location: '',
           note: 'Agregado durante toma de inventario',
-          countedBy: counterNameInput.value.trim() || 'Almacén',
+          countedBy: getCounterSignature(),
           timestamp: new Date().toISOString(),
         }
 
@@ -1962,6 +2218,7 @@
 
       // ===================== SUMMARY & EXPORT =====================
       function renderSummary() {
+        if (!isAdminUser()) return
         const all = getAllFlatProducts()
         const counted = all.filter((x) => isCounted(x.product))
         const totalCost = counted.reduce((acc, x) => acc + Number(x.product.inventoryCount?.valueCost || 0), 0)
@@ -1980,6 +2237,38 @@
           : ''
         document.getElementById('sumCounted').textContent = counted.length + ' / ' + all.length
         document.getElementById('sumPending').textContent = String(all.length - counted.length)
+
+        // Conteos por colaborador
+        const byCollabEl = document.getElementById('sumByCollaborator')
+        byCollabEl.innerHTML = ''
+        const collabMap = {}
+        counted.forEach(({ product }) => {
+          const who = product.inventoryCount?.countedBy || 'Sin nombre'
+          if (!collabMap[who]) collabMap[who] = { count: 0, cost: 0, sale: 0 }
+          collabMap[who].count++
+          collabMap[who].cost += Number(product.inventoryCount?.valueCost || 0)
+          collabMap[who].sale += Number(product.inventoryCount?.valueSale || 0)
+        })
+        const collabEntries = Object.entries(collabMap).sort((a, b) => b[1].count - a[1].count)
+        if (collabEntries.length === 0) {
+          byCollabEl.innerHTML = '<div class="empty">Aún no hay conteos registrados por colaboradores.</div>'
+        } else {
+          collabEntries.forEach(([who, st]) => {
+            const row = document.createElement('div')
+            row.className = 'prod-row'
+            row.style.cursor = 'default'
+            row.innerHTML =
+              '<div class="prod-top">' +
+                '<div class="prod-name">' + escapeHtml(who) + '</div>' +
+                '<span class="badge ok">' + st.count + (st.count === 1 ? ' producto' : ' productos') + '</span>' +
+              '</div>' +
+              '<div class="prod-sup">' +
+                (!hideCosts ? 'Costo: <b>' + fmtMoney(st.cost) + '</b> · ' : '') +
+                'Venta: <b style="color:#065f46;">' + fmtMoney(st.sale) + '</b>' +
+              '</div>'
+            byCollabEl.appendChild(row)
+          })
+        }
 
         const bySupEl = document.getElementById('sumBySupplier')
         bySupEl.innerHTML = ''
@@ -2268,13 +2557,12 @@
       })
 
       // Boot
-      applyCostVisibility()
-      loadLocal()
-      if (suppliers.length > 0) {
-        populateSupplierDropdowns()
-        renderList()
+      const savedSess = loadSession()
+      if (savedSess) {
+        enterAppWithSession(savedSess)
+      } else {
+        showLoginScreen()
       }
-      fetchFromSupabase()
     })()
   </script>
 </body>
