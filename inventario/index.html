@@ -263,6 +263,42 @@
     .pill.cnt { background: #dcfce7; color: #14532d; border-color: #86efac; }
     .pill.val { background: #fffbeb; color: #92400e; border-color: #fde68a; }
     .pill.loc { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+    .pill.noprice { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .pill.sale { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+
+    /* Sale price inline card */
+    .price-card {
+      border: 1.5px solid #f59e0b;
+      background: #fffbeb;
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .price-card.ok {
+      border-color: #a7f3d0;
+      background: #f0fdf4;
+    }
+    .price-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .price-title { font-size: 13px; font-weight: 900; color: #0f172a; }
+    .price-edit-btn {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .price-fields { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .price-margin { font-size: 11px; font-weight: 800; color: #059669; margin-top: 3px; }
+    .price-margin.neg { color: #dc2626; }
 
     /* Count Sheet / Modal */
     .sheet-head {
@@ -681,7 +717,39 @@
           + También contar unidades / libras sueltas
         </button>
 
-        <div class="grid2">
+        <!-- PRECIO DE VENTA (visible automático si falta, o editable con 1 toque) -->
+        <div class="price-card" id="salePriceCard">
+          <div class="price-head">
+            <span class="price-title" id="salePriceTitle">Precio de Venta (falta registrar)</span>
+            <button type="button" class="price-edit-btn hidden" id="toggleEditPriceBtn">Editar precio</button>
+          </div>
+          <div id="salePriceSummary" class="hidden" style="font-size:12px;font-weight:800;color:#065f46;margin-top:4px;"></div>
+          <div class="price-fields" id="salePriceFields">
+            <div class="grid2">
+              <div>
+                <label id="spBoxLabel" for="inSaleBox" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Venta Caja (RD$)</label>
+                <input type="number" id="inSaleBox" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="background:#fff;" />
+              </div>
+              <div>
+                <label id="spBoxWholeLabel" for="inWholeBox" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Mayoreo (Opcional)</label>
+                <input type="number" id="inWholeBox" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="background:#fff;" />
+              </div>
+            </div>
+            <div class="grid2 hidden" id="spSubLevelsRow">
+              <div id="spPkgWrap" class="hidden">
+                <label id="spPkgLabel" for="inSalePkg" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Venta Paquete (RD$)</label>
+                <input type="number" id="inSalePkg" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="background:#fff;" />
+              </div>
+              <div id="spUnitWrap" class="hidden">
+                <label id="spUnitLabel" for="inSaleUnit" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Venta Unidad (RD$)</label>
+                <input type="number" id="inSaleUnit" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="background:#fff;" />
+              </div>
+            </div>
+            <div class="price-margin" id="spMarginHint"></div>
+          </div>
+        </div>
+
+        <div class="grid2" style="margin-top:10px;">
           <div class="field" style="margin-top:0;">
             <label for="inLocation">Ubicación / Pasillo (opcional)</label>
             <input type="text" id="inLocation" class="input" placeholder="Ej. Pasillo 2, Tarima..." />
@@ -747,9 +815,13 @@
             <input type="number" id="npCost" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
           </div>
           <div class="field">
-            <label for="npQty">Cantidad Contada *</label>
-            <input type="number" id="npQty" class="input" step="any" min="0" inputmode="decimal" required placeholder="Ej. 10" />
+            <label for="npSalePrice">Precio Venta (RD$)</label>
+            <input type="number" id="npSalePrice" class="input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
           </div>
+        </div>
+        <div class="field">
+          <label for="npQty">Cantidad Contada *</label>
+          <input type="number" id="npQty" class="input" step="any" min="0" inputmode="decimal" required placeholder="Ej. 10" />
         </div>
         <button type="submit" class="btn-save" style="width:100%;margin-top:14px;" id="saveNewProdBtn">
           Registrar y Guardar Conteo
@@ -761,9 +833,15 @@
     <section id="viewSummary" class="hidden">
       <div class="kpi-grid">
         <div class="kpi-card dark" id="kpiCostCard">
-          <div class="kpi-lbl">Valor Total del Inventario (A Precio de Compra)</div>
+          <div class="kpi-lbl">Capital Invertido en Stock (A Costo de Compra)</div>
           <div class="kpi-val" id="sumTotalCost">RD$ 0.00</div>
-          <div style="font-size:12px;color:#cbd5e1;margin-top:4px;" id="sumTotalSale"></div>
+          <div style="font-size:13px;font-weight:800;color:#93c5fd;margin-top:6px;" id="sumTotalSale">Valor a Precio de Venta: RD$ 0.00</div>
+          <div style="font-size:12px;font-weight:700;color:#6ee7b7;margin-top:3px;" id="sumTotalProfit"></div>
+          <div style="font-size:11px;font-weight:700;color:#fcd34d;margin-top:4px;" id="sumMissingSaleWarn"></div>
+        </div>
+        <div class="kpi-card hidden" id="kpiSaleOnlyCard" style="grid-column:span 2;background:#0f172a;color:#fff;border-color:#0f172a;">
+          <div class="kpi-lbl" style="color:#94a3b8;">Valor Total en Stock (A Precio de Venta)</div>
+          <div class="kpi-val" style="color:#34d399;font-size:25px;" id="sumTotalSaleOnly">RD$ 0.00</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-lbl">Productos Contados</div>
@@ -895,6 +973,23 @@
       const inUnits = document.getElementById('inUnits')
 
       const enableExtraUnitBtn = document.getElementById('enableExtraUnitBtn')
+      const salePriceCard = document.getElementById('salePriceCard')
+      const salePriceTitle = document.getElementById('salePriceTitle')
+      const toggleEditPriceBtn = document.getElementById('toggleEditPriceBtn')
+      const salePriceSummary = document.getElementById('salePriceSummary')
+      const salePriceFields = document.getElementById('salePriceFields')
+      const spBoxLabel = document.getElementById('spBoxLabel')
+      const spBoxWholeLabel = document.getElementById('spBoxWholeLabel')
+      const inSaleBox = document.getElementById('inSaleBox')
+      const inWholeBox = document.getElementById('inWholeBox')
+      const spSubLevelsRow = document.getElementById('spSubLevelsRow')
+      const spPkgWrap = document.getElementById('spPkgWrap')
+      const spPkgLabel = document.getElementById('spPkgLabel')
+      const inSalePkg = document.getElementById('inSalePkg')
+      const spUnitWrap = document.getElementById('spUnitWrap')
+      const spUnitLabel = document.getElementById('spUnitLabel')
+      const inSaleUnit = document.getElementById('inSaleUnit')
+      const spMarginHint = document.getElementById('spMarginHint')
       const inLocation = document.getElementById('inLocation')
       const inNote = document.getElementById('inNote')
       const previewLabel = document.getElementById('previewLabel')
@@ -958,8 +1053,12 @@
         const valueCost = Math.round((b * boxCost + pk * pkgCost + un * unitCost) * 100) / 100
 
         const boxSale = Number(p.box?.salePrice || 0)
-        const pkgSale = p.hasPackages ? Number(p.package?.salePrice || 0) : 0
-        const unitSale = p.hasUnits ? Number(p.unitLevel?.salePrice || 0) : 0
+        const pkgSale = p.hasPackages
+          ? (Number(p.package?.salePrice || 0) > 0 ? Number(p.package.salePrice) : (pkgPerBox > 0 && boxSale > 0 ? boxSale / pkgPerBox : 0))
+          : 0
+        const unitSale = p.hasUnits
+          ? (Number(p.unitLevel?.salePrice || 0) > 0 ? Number(p.unitLevel.salePrice) : (totalUnitsPerBox > 0 && boxSale > 0 ? boxSale / totalUnitsPerBox : 0))
+          : 0
         const valueSale = Math.round((b * boxSale + pk * pkgSale + un * unitSale) * 100) / 100
 
         // Equivalent in main unit (e.g. 4.35 cajas)
@@ -1031,6 +1130,7 @@
       function applyCostVisibility() {
         toggleCostBtn.textContent = hideCosts ? 'Ver costos' : 'Ocultar costos'
         document.getElementById('kpiCostCard').classList.toggle('hidden', hideCosts)
+        document.getElementById('kpiSaleOnlyCard').classList.toggle('hidden', !hideCosts)
         document.getElementById('npCostWrap').classList.toggle('hidden', hideCosts)
         if (activeTab === 'count' && !viewList.classList.contains('hidden')) renderList()
         if (activeTab === 'summary') renderSummary()
@@ -1111,6 +1211,28 @@
         if (idx === -1) throw new Error('Producto no encontrado en el proveedor')
 
         const prod = { ...remoteProds[idx] }
+        if (op.priceUpdate) {
+          const pu = op.priceUpdate
+          const curBox = prod.box || { label: unitSingular(prod.unit), barcode: '', salePrice: 0, wholesalePrice: 0 }
+          if (pu.boxSalePrice > 0 || pu.boxWholesalePrice > 0) {
+            prod.box = {
+              ...curBox,
+              label: curBox.label || unitSingular(prod.unit),
+              salePrice: pu.boxSalePrice > 0 ? pu.boxSalePrice : Number(curBox.salePrice || 0),
+              wholesalePrice: pu.boxWholesalePrice > 0 ? pu.boxWholesalePrice : Number(curBox.wholesalePrice || 0),
+            }
+            prod.configured = true
+          }
+          if (prod.hasPackages && prod.package && pu.pkgSalePrice > 0) {
+            prod.package = { ...prod.package, salePrice: pu.pkgSalePrice }
+            prod.configured = true
+          }
+          if (prod.hasUnits && prod.unitLevel && pu.unitSalePrice > 0) {
+            prod.unitLevel = { ...prod.unitLevel, salePrice: pu.unitSalePrice }
+            prod.configured = true
+          }
+          prod.updatedAt = op.timestamp
+        }
         if (op.mode === 'clear') {
           delete prod.inventoryCount
         } else {
@@ -1180,6 +1302,28 @@
         }
         if (idx === -1) return
         const prod = sup.products[idx]
+        if (op.priceUpdate) {
+          const pu = op.priceUpdate
+          const curBox = prod.box || { label: unitSingular(prod.unit), barcode: '', salePrice: 0, wholesalePrice: 0 }
+          if (pu.boxSalePrice > 0 || pu.boxWholesalePrice > 0) {
+            prod.box = {
+              ...curBox,
+              label: curBox.label || unitSingular(prod.unit),
+              salePrice: pu.boxSalePrice > 0 ? pu.boxSalePrice : Number(curBox.salePrice || 0),
+              wholesalePrice: pu.boxWholesalePrice > 0 ? pu.boxWholesalePrice : Number(curBox.wholesalePrice || 0),
+            }
+            prod.configured = true
+          }
+          if (prod.hasPackages && prod.package && pu.pkgSalePrice > 0) {
+            prod.package = { ...prod.package, salePrice: pu.pkgSalePrice }
+            prod.configured = true
+          }
+          if (prod.hasUnits && prod.unitLevel && pu.unitSalePrice > 0) {
+            prod.unitLevel = { ...prod.unitLevel, salePrice: pu.unitSalePrice }
+            prod.configured = true
+          }
+          prod.updatedAt = op.timestamp
+        }
         if (op.mode === 'clear') {
           delete prod.inventoryCount
         } else {
@@ -1335,7 +1479,12 @@
           if (done) {
             pills.push('<span class="pill cnt">✓ ' + escapeHtml(ic.summaryText || '0') + '</span>')
             if (!hideCosts && Number(ic.valueCost) > 0) {
-              pills.push('<span class="pill val">' + fmtMoney(ic.valueCost) + '</span>')
+              pills.push('<span class="pill val">Costo: ' + fmtMoney(ic.valueCost) + '</span>')
+            }
+            if (Number(ic.valueSale) > 0) {
+              pills.push('<span class="pill sale">Venta: ' + fmtMoney(ic.valueSale) + '</span>')
+            } else if (Number(product.box?.salePrice || 0) <= 0) {
+              pills.push('<span class="pill noprice">Sin precio venta</span>')
             }
             if (ic.location) {
               pills.push('<span class="pill loc">' + escapeHtml(ic.location) + '</span>')
@@ -1347,6 +1496,11 @@
             pills.push('<span class="pill">' + escapeHtml(levels.join(' · ')) + '</span>')
             if (!hideCosts && Number(product.defaultPrice) > 0) {
               pills.push('<span class="pill val">Costo: ' + fmtMoney(product.defaultPrice) + '</span>')
+            }
+            if (Number(product.box?.salePrice || 0) > 0) {
+              pills.push('<span class="pill sale">Venta: ' + fmtMoney(product.box.salePrice) + '</span>')
+            } else {
+              pills.push('<span class="pill noprice">Sin precio venta</span>')
             }
           }
           row.innerHTML =
@@ -1449,6 +1603,46 @@
 
         enableExtraUnitBtn.classList.toggle('hidden', hasPkg || hasUnit || (prod.unit || '').toLowerCase() === 'unidades' || (prod.unit || '').toLowerCase() === 'libras')
 
+        // Configurar bloque de Precio de Venta
+        const curBoxSale = Number(prod.box?.salePrice || 0)
+        const curBoxWhole = Number(prod.box?.wholesalePrice || 0)
+        const curPkgSale = hasPkg ? Number(prod.package?.salePrice || 0) : 0
+        const curUnitSale = hasUnit ? Number(prod.unitLevel?.salePrice || 0) : 0
+
+        spBoxLabel.textContent = 'Venta ' + unitSingular(prod.unit) + ' (RD$)'
+        spBoxWholeLabel.textContent = 'Mayoreo ' + unitSingular(prod.unit) + ' (Opc.)'
+        inSaleBox.value = curBoxSale > 0 ? String(curBoxSale) : ''
+        inWholeBox.value = curBoxWhole > 0 ? String(curBoxWhole) : ''
+        inSalePkg.value = curPkgSale > 0 ? String(curPkgSale) : ''
+        inSaleUnit.value = curUnitSale > 0 ? String(curUnitSale) : ''
+
+        spSubLevelsRow.classList.toggle('hidden', !hasPkg && !hasUnit)
+        spPkgWrap.classList.toggle('hidden', !hasPkg)
+        if (hasPkg) spPkgLabel.textContent = 'Venta ' + (prod.package.label || 'Paquete') + ' (RD$)'
+        spUnitWrap.classList.toggle('hidden', !hasUnit)
+        if (hasUnit) spUnitLabel.textContent = 'Venta ' + (prod.unitLevel.label || 'Unidad') + ' (RD$)'
+
+        const missingMainPrice = curBoxSale <= 0
+        if (missingMainPrice) {
+          salePriceCard.className = 'price-card'
+          salePriceTitle.textContent = '💰 Precio de Venta (sin registrar aún — ponlo aquí)'
+          toggleEditPriceBtn.classList.add('hidden')
+          salePriceSummary.classList.add('hidden')
+          salePriceFields.classList.remove('hidden')
+        } else {
+          salePriceCard.className = 'price-card ok'
+          salePriceTitle.textContent = '✓ Precio de Venta registrado'
+          toggleEditPriceBtn.classList.remove('hidden')
+          toggleEditPriceBtn.textContent = 'Editar precio'
+          const spParts = [unitSingular(prod.unit) + ': ' + fmtMoney(curBoxSale)]
+          if (curBoxWhole > 0) spParts.push('May: ' + fmtMoney(curBoxWhole))
+          if (hasPkg && curPkgSale > 0) spParts.push((prod.package.label || 'Paq') + ': ' + fmtMoney(curPkgSale))
+          if (hasUnit && curUnitSale > 0) spParts.push((prod.unitLevel.label || 'Und') + ': ' + fmtMoney(curUnitSale))
+          salePriceSummary.textContent = spParts.join(' · ')
+          salePriceSummary.classList.remove('hidden')
+          salePriceFields.classList.add('hidden')
+        }
+
         lvlBoxCard.classList.toggle('highlight', !scannedLevel || scannedLevel.key === 'box')
         lvlPkgCard.classList.toggle('highlight', Boolean(scannedLevel && scannedLevel.key === 'pkg'))
         lvlUnitCard.classList.toggle('highlight', Boolean(scannedLevel && scannedLevel.key === 'unit'))
@@ -1506,12 +1700,31 @@
         updatePreview()
       })
 
-      ;[inBoxes, inPkgs, inUnits].forEach((el) => el.addEventListener('input', updatePreview))
+      ;[inBoxes, inPkgs, inUnits, inSaleBox, inWholeBox, inSalePkg, inSaleUnit].forEach((el) => el.addEventListener('input', updatePreview))
+
+      toggleEditPriceBtn.addEventListener('click', () => {
+        const isHidden = salePriceFields.classList.toggle('hidden')
+        toggleEditPriceBtn.textContent = isHidden ? 'Editar precio' : 'Ocultar'
+      })
+
+      function getDraftProductForPreview(prod) {
+        const sBox = parseFloat(inSaleBox.value) || 0
+        const wBox = parseFloat(inWholeBox.value) || 0
+        const sPkg = parseFloat(inSalePkg.value) || 0
+        const sUnit = parseFloat(inSaleUnit.value) || 0
+        return {
+          ...prod,
+          box: { ...(prod.box || {}), salePrice: sBox > 0 ? sBox : Number(prod.box?.salePrice || 0), wholesalePrice: wBox > 0 ? wBox : Number(prod.box?.wholesalePrice || 0) },
+          package: prod.package ? { ...prod.package, salePrice: sPkg > 0 ? sPkg : Number(prod.package?.salePrice || 0) } : null,
+          unitLevel: prod.unitLevel ? { ...prod.unitLevel, salePrice: sUnit > 0 ? sUnit : Number(prod.unitLevel?.salePrice || 0) } : null,
+        }
+      }
 
       function updatePreview() {
         const ctx = getActiveProductObj()
         if (!ctx) return
         const { prod } = ctx
+        const draftProd = getDraftProductForPreview(prod)
         const bIn = parseFloat(inBoxes.value) || 0
         const pIn = parseFloat(inPkgs.value) || 0
         const uIn = parseFloat(inUnits.value) || 0
@@ -1521,7 +1734,7 @@
         const finalP = countMode === 'add' ? Number(prev.packages || 0) + pIn : pIn
         const finalU = countMode === 'add' ? Number(prev.units || 0) + uIn : uIn
 
-        const val = computeValuation(prod, finalB, finalP, finalU)
+        const val = computeValuation(draftProd, finalB, finalP, finalU)
         previewLabel.textContent = countMode === 'add' ? 'Nuevo total (sumando al conteo anterior)' : 'Total a guardar'
         previewMain.textContent = val.summaryText
         const subParts = []
@@ -1529,9 +1742,24 @@
           subParts.push('Equivale a ' + val.baseUnits.toLocaleString('es-DO') + ' ' + val.baseUnitLabel.toLowerCase())
         }
         if (!hideCosts && val.valueCost > 0) {
-          subParts.push('Valor costo: ' + fmtMoney(val.valueCost))
+          subParts.push('Costo: ' + fmtMoney(val.valueCost))
+        }
+        if (val.valueSale > 0) {
+          subParts.push('Venta: ' + fmtMoney(val.valueSale))
         }
         previewSub.textContent = subParts.join(' · ')
+
+        // Margen en vivo al escribir precio de venta
+        const baseCost = Number(prod.defaultPrice || 0)
+        const sBox = parseFloat(inSaleBox.value) || 0
+        if (!hideCosts && baseCost > 0 && sBox > 0) {
+          const diff = sBox - baseCost
+          const pct = (diff / baseCost) * 100
+          spMarginHint.className = 'price-margin' + (diff < 0 ? ' neg' : '')
+          spMarginHint.textContent = 'Ganancia por ' + unitSingular(prod.unit).toLowerCase() + ': ' + (diff >= 0 ? '+' : '') + fmtMoney(diff) + ' (' + pct.toFixed(1) + '%)'
+        } else {
+          spMarginHint.textContent = ''
+        }
       }
 
       async function saveCount(goNext) {
@@ -1547,6 +1775,12 @@
           return
         }
 
+        const sBox = parseFloat(inSaleBox.value) || 0
+        const wBox = parseFloat(inWholeBox.value) || 0
+        const sPkg = parseFloat(inSalePkg.value) || 0
+        const sUnit = parseFloat(inSaleUnit.value) || 0
+        const hasPriceChanges = sBox > 0 || wBox > 0 || sPkg > 0 || sUnit > 0
+
         const op = {
           supplierId: sup.id,
           prodName: prod.name,
@@ -1554,6 +1788,14 @@
           boxes: bIn,
           packages: pIn,
           units: uIn,
+          priceUpdate: hasPriceChanges
+            ? {
+                boxSalePrice: sBox,
+                boxWholesalePrice: wBox,
+                pkgSalePrice: sPkg,
+                unitSalePrice: sUnit,
+              }
+            : null,
           location: inLocation.value.trim(),
           note: inNote.value.trim(),
           countedBy: counterNameInput.value.trim() || 'Almacén',
@@ -1644,6 +1886,7 @@
         document.getElementById('npName').value = ''
         document.getElementById('npBarcode').value = prefillBarcode || ''
         document.getElementById('npCost').value = ''
+        document.getElementById('npSalePrice').value = ''
         document.getElementById('npQty').value = ''
         if (supplierSelect.value && supplierSelect.value !== 'ALL') {
           document.getElementById('npSupplier').value = supplierSelect.value
@@ -1665,6 +1908,7 @@
         const unit = document.getElementById('npUnit').value
         const barcode = document.getElementById('npBarcode').value.trim()
         const cost = parseFloat(document.getElementById('npCost').value) || 0
+        const salePrice = parseFloat(document.getElementById('npSalePrice').value) || 0
         const qty = parseFloat(document.getElementById('npQty').value) || 0
         if (!supId || !name) {
           showNotice(document.getElementById('newProdNotice'), 'err', 'Selecciona proveedor y escribe el nombre.')
@@ -1675,9 +1919,9 @@
           name,
           unit,
           defaultPrice: cost,
-          configured: Boolean(barcode),
+          configured: Boolean(barcode || salePrice > 0),
           updatedAt: new Date().toISOString(),
-          box: { label: unitSingular(unit), barcode, salePrice: 0, wholesalePrice: 0 },
+          box: { label: unitSingular(unit), barcode, salePrice, wholesalePrice: 0 },
           hasPackages: false,
           package: null,
           hasUnits: false,
@@ -1722,9 +1966,18 @@
         const counted = all.filter((x) => isCounted(x.product))
         const totalCost = counted.reduce((acc, x) => acc + Number(x.product.inventoryCount?.valueCost || 0), 0)
         const totalSale = counted.reduce((acc, x) => acc + Number(x.product.inventoryCount?.valueSale || 0), 0)
+        const missingSaleCount = counted.filter((x) => Number(x.product.inventoryCount?.valueSale || 0) <= 0 && Number(x.product.inventoryCount?.totalBoxEquivalent || 0) > 0).length
+        const profit = totalSale - totalCost
 
         document.getElementById('sumTotalCost').textContent = fmtMoney(totalCost)
-        document.getElementById('sumTotalSale').textContent = totalSale > 0 ? 'Valor a precio de venta (configurados): ' + fmtMoney(totalSale) : ''
+        document.getElementById('sumTotalSale').textContent = 'Capital a Precio de Venta: ' + fmtMoney(totalSale)
+        document.getElementById('sumTotalSaleOnly').textContent = fmtMoney(totalSale)
+        document.getElementById('sumTotalProfit').textContent = totalSale > 0
+          ? 'Ganancia proyectada: ' + (profit >= 0 ? '+' : '') + fmtMoney(profit)
+          : ''
+        document.getElementById('sumMissingSaleWarn').textContent = missingSaleCount > 0
+          ? '⚠️ ' + missingSaleCount + ' producto(s) contado(s) aún sin precio de venta'
+          : ''
         document.getElementById('sumCounted').textContent = counted.length + ' / ' + all.length
         document.getElementById('sumPending').textContent = String(all.length - counted.length)
 
@@ -1734,6 +1987,7 @@
           const ps = s.products || []
           const cs = ps.filter(isCounted)
           const supCost = cs.reduce((a, p) => a + Number(p.inventoryCount?.valueCost || 0), 0)
+          const supSale = cs.reduce((a, p) => a + Number(p.inventoryCount?.valueSale || 0), 0)
           const row = document.createElement('div')
           row.className = 'prod-row'
           row.style.cursor = 'default'
@@ -1742,7 +1996,10 @@
               '<div class="prod-name">' + escapeHtml(s.name) + '</div>' +
               '<span class="badge ' + (cs.length === ps.length ? 'ok' : cs.length > 0 ? 'blue' : 'warn') + '">' + cs.length + ' / ' + ps.length + '</span>' +
             '</div>' +
-            (!hideCosts ? '<div class="prod-sup">Valor contado a costo: <b>' + fmtMoney(supCost) + '</b></div>' : '')
+            '<div class="prod-sup">' +
+              (!hideCosts ? 'Costo: <b>' + fmtMoney(supCost) + '</b> · ' : '') +
+              'Venta: <b style="color:#065f46;">' + fmtMoney(supSale) + '</b>' +
+            '</div>'
           bySupEl.appendChild(row)
         })
 
@@ -1766,7 +2023,10 @@
                 '</div>' +
                 '<span class="badge ok">' + escapeHtml(ic.summaryText) + '</span>' +
               '</div>' +
-              (!hideCosts ? '<div class="prod-sup">Valor costo: <b>' + fmtMoney(ic.valueCost) + '</b></div>' : '')
+              '<div class="prod-sup">' +
+                (!hideCosts ? 'Costo: <b>' + fmtMoney(ic.valueCost) + '</b> · ' : '') +
+                (Number(ic.valueSale) > 0 ? 'Venta: <b style="color:#065f46;">' + fmtMoney(ic.valueSale) + '</b>' : '<span style="color:#be123c;font-weight:800;">Sin precio venta (toca para agregar)</span>') +
+              '</div>'
             row.addEventListener('click', () => openCountSheet(supplier.id, index, null))
             itemsEl.appendChild(row)
           })

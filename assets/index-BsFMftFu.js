@@ -7278,7 +7278,14 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
           /* @__PURE__ */ jsx("div", { className: "text-xs font-extrabold uppercase tracking-wider text-emerald-300", children: "Toma de Inventario F\xEDsico en Vivo" }),
           /* @__PURE__ */ jsxs("div", { className: "text-2xl sm:text-3xl font-black", children: [
             fmtMoney(stats.totalCost),
-            /* @__PURE__ */ jsx("span", { className: "text-sm font-bold text-slate-300 ml-2", children: "a costo de compra" })
+            /* @__PURE__ */ jsx("span", { className: "text-sm font-bold text-slate-300 ml-2", children: "capital a costo" })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "text-sm font-extrabold text-blue-300", children: [
+            "Capital a Precio de Venta: ",
+            fmtMoney(stats.totalSale),
+            stats.totalSale > 0 ? ` \xB7 Ganancia est.: ${stats.totalSale >= stats.totalCost ? "+" : ""}${fmtMoney(
+              stats.totalSale - stats.totalCost
+            )}` : ""
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "text-xs sm:text-sm text-slate-300 font-semibold", children: [
             stats.counted,
@@ -7286,8 +7293,7 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
             stats.total,
             " productos contados (",
             stats.pct,
-            "%)",
-            stats.totalSale > 0 ? ` \xB7 Valor a venta: ${fmtMoney(stats.totalSale)}` : ""
+            "%)"
           ] })
         ] }),
         /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-2", children: [
@@ -7385,7 +7391,8 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
           /* @__PURE__ */ jsx("th", { className: "px-4 py-3", children: "Producto / Proveedor" }),
           /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-center", children: "Conteo F\xEDsico" }),
           /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Costo Unit." }),
-          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Valor Total (Costo)" }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Valor Costo" }),
+          /* @__PURE__ */ jsx("th", { className: "px-4 py-3 text-right", children: "Valor Venta" }),
           /* @__PURE__ */ jsx("th", { className: "px-4 py-3", children: "Contado Por / Ubicaci\xF3n" })
         ] }) }),
         /* @__PURE__ */ jsxs("tbody", { className: "divide-y divide-slate-100", children: [
@@ -7399,10 +7406,11 @@ Se actualizar\xE1n los existentes y se crear\xE1n los nuevos con su stock, costo
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-center", children: ic?.countedAt ? /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold", children: ic.summaryText }) : /* @__PURE__ */ jsx("span", { className: "px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold", children: "Pendiente" }) }),
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-bold text-slate-700", children: fmtMoney(product.defaultPrice) }),
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-extrabold text-slate-900", children: ic?.countedAt ? fmtMoney(ic.valueCost) : "\u2014" }),
+              /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-right font-extrabold text-emerald-700", children: ic?.countedAt ? Number(ic.valueSale) > 0 ? fmtMoney(ic.valueSale) : "Sin precio" : "\u2014" }),
               /* @__PURE__ */ jsx("td", { className: "px-4 py-3 text-xs text-slate-600 font-semibold", children: ic?.countedAt ? `${ic.countedBy || "Almac\xE9n"}${ic.location ? ` \xB7 ${ic.location}` : ""}` : "\u2014" })
             ] }, `${supplier.id}-${idx}`);
           }),
-          visibleItems.length === 0 && /* @__PURE__ */ jsx("tr", { children: /* @__PURE__ */ jsx("td", { colSpan: "5", className: "px-4 py-10 text-center text-slate-500 font-semibold", children: statusFilter === "counted" ? "A\xFAn no hay productos contados. Abre la app m\xF3vil /inventario/ para empezar el conteo." : "No se encontraron productos en este filtro." }) })
+          visibleItems.length === 0 && /* @__PURE__ */ jsx("tr", { children: /* @__PURE__ */ jsx("td", { colSpan: "6", className: "px-4 py-10 text-center text-slate-500 font-semibold", children: statusFilter === "counted" ? "A\xFAn no hay productos contados. Abre la app m\xF3vil /inventario/ para empezar el conteo." : "No se encontraron productos en este filtro." }) })
         ] })
       ] }) }) })
     ] });

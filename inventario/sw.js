@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ebenezer-inventario-v1'
+const CACHE_NAME = 'ebenezer-inventario-v2'
 const ASSETS = [
   './',
   './index.html',
