@@ -264,7 +264,42 @@
     .pill.val { background: #fffbeb; color: #92400e; border-color: #fde68a; }
     .pill.loc { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
     .pill.noprice { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .pill.nocode { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
     .pill.sale { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+
+    /* Barcode inline card inside Count Sheet */
+    .bc-card {
+      border: 1.5px solid #60a5fa;
+      background: #eff6ff;
+      border-radius: 14px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .bc-card.ok {
+      border-color: #a7f3d0;
+      background: #f0fdf4;
+    }
+    .bc-row { display: flex; gap: 6px; align-items: center; }
+    .bc-row .input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #fff; }
+    .bc-scan-btn {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .bc-scan-btn.active { background: #059669; }
+    .mini-cam-wrap {
+      margin-top: 8px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      color: #fff;
+    }
 
     /* Sale price inline card */
     .price-card {
@@ -818,6 +853,51 @@
           </div>
         </div>
 
+        <!-- CÓDIGO DE BARRAS (visible automático si falta, o editable con 1 toque) -->
+        <div class="bc-card" id="barcodeCard">
+          <div class="price-head">
+            <span class="price-title" id="barcodeCardTitle">║▌ Código de Barras (falta registrar)</span>
+            <button type="button" class="price-edit-btn hidden" id="toggleEditBcBtn">Editar códigos</button>
+          </div>
+          <div id="barcodeCardSummary" class="hidden" style="font-size:12px;font-weight:800;color:#065f46;margin-top:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;"></div>
+          <div class="price-fields" id="barcodeCardFields">
+            <div>
+              <label id="bcBoxLabel" for="inBcBox" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Código Caja / Mayor</label>
+              <div class="bc-row">
+                <input type="text" id="inBcBox" class="input" placeholder="Escanea o escribe el código" autocomplete="off" />
+                <button type="button" class="bc-scan-btn" data-bc-target="box">📷 Leer</button>
+              </div>
+            </div>
+            <div id="bcPkgWrap" class="hidden">
+              <label id="bcPkgLabel" for="inBcPkg" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Código Paquete</label>
+              <div class="bc-row">
+                <input type="text" id="inBcPkg" class="input" placeholder="Código del paquete" autocomplete="off" />
+                <button type="button" class="bc-scan-btn" data-bc-target="pkg">📷 Leer</button>
+              </div>
+            </div>
+            <div id="bcUnitWrap" class="hidden">
+              <label id="bcUnitLabel" for="inBcUnit" style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:3px;">Código Unidad</label>
+              <div class="bc-row">
+                <input type="text" id="inBcUnit" class="input" placeholder="Código de la unidad" autocomplete="off" />
+                <button type="button" class="bc-scan-btn" data-bc-target="unit">📷 Leer</button>
+              </div>
+            </div>
+            <!-- Mini cámara inline para asignar código al nivel elegido -->
+            <div class="mini-cam-wrap hidden" id="miniCamWrap">
+              <div class="scanner-head">
+                <div><span class="scanner-dot" id="miniScanDot"></span><span id="miniScanTitle">Escaneando código...</span></div>
+                <button type="button" class="sbtn off" id="closeMiniCamBtn">Cerrar</button>
+              </div>
+              <div class="video-box" id="miniVideoBox" style="height:145px;">
+                <video id="miniVideo" playsinline muted autoplay></video>
+                <div class="laser-frame" id="miniLaserFrame"><div class="laser-line"></div></div>
+                <div class="cam-msg" id="miniCamMsg">Abriendo cámara...</div>
+                <div class="scan-flash" id="miniScanFlash"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="grid2" style="margin-top:10px;">
           <div class="field" style="margin-top:0;">
             <label for="inLocation">Ubicación / Pasillo (opcional)</label>
@@ -875,7 +955,21 @@
           </div>
           <div class="field">
             <label for="npBarcode">Código de Barras</label>
-            <input type="text" id="npBarcode" class="input" placeholder="Opcional" />
+            <div class="bc-row">
+              <input type="text" id="npBarcode" class="input" placeholder="Opcional" autocomplete="off" />
+              <button type="button" class="bc-scan-btn" id="npScanBtn">📷</button>
+            </div>
+          </div>
+        </div>
+        <div class="mini-cam-wrap hidden" id="npMiniCamWrap" style="margin-top:8px;">
+          <div class="scanner-head">
+            <div><span class="scanner-dot" id="npScanDot"></span><span>Escaneando producto nuevo...</span></div>
+            <button type="button" class="sbtn off" id="closeNpCamBtn">Cerrar</button>
+          </div>
+          <div class="video-box" style="height:145px;">
+            <video id="npMiniVideo" playsinline muted autoplay></video>
+            <div class="laser-frame" id="npLaserFrame"><div class="laser-line"></div></div>
+            <div class="cam-msg" id="npCamMsg">Abriendo cámara...</div>
           </div>
         </div>
         <div class="grid2">
@@ -1097,6 +1191,19 @@
       const spUnitLabel = document.getElementById('spUnitLabel')
       const inSaleUnit = document.getElementById('inSaleUnit')
       const spMarginHint = document.getElementById('spMarginHint')
+      const barcodeCard = document.getElementById('barcodeCard')
+      const barcodeCardTitle = document.getElementById('barcodeCardTitle')
+      const toggleEditBcBtn = document.getElementById('toggleEditBcBtn')
+      const barcodeCardSummary = document.getElementById('barcodeCardSummary')
+      const barcodeCardFields = document.getElementById('barcodeCardFields')
+      const bcBoxLabel = document.getElementById('bcBoxLabel')
+      const inBcBox = document.getElementById('inBcBox')
+      const bcPkgWrap = document.getElementById('bcPkgWrap')
+      const bcPkgLabel = document.getElementById('bcPkgLabel')
+      const inBcPkg = document.getElementById('inBcPkg')
+      const bcUnitWrap = document.getElementById('bcUnitWrap')
+      const bcUnitLabel = document.getElementById('bcUnitLabel')
+      const inBcUnit = document.getElementById('inBcUnit')
       const inLocation = document.getElementById('inLocation')
       const inNote = document.getElementById('inNote')
       const previewLabel = document.getElementById('previewLabel')
@@ -1489,6 +1596,23 @@
           }
           prod.updatedAt = op.timestamp
         }
+        if (op.barcodeUpdate) {
+          const bu = op.barcodeUpdate
+          const curBox = prod.box || { label: unitSingular(prod.unit), barcode: '', salePrice: 0, wholesalePrice: 0 }
+          if (typeof bu.boxBarcode === 'string' && bu.boxBarcode !== (curBox.barcode || '')) {
+            prod.box = { ...curBox, label: curBox.label || unitSingular(prod.unit), barcode: bu.boxBarcode }
+            if (bu.boxBarcode) prod.configured = true
+          }
+          if (prod.hasPackages && prod.package && typeof bu.pkgBarcode === 'string' && bu.pkgBarcode !== (prod.package.barcode || '')) {
+            prod.package = { ...prod.package, barcode: bu.pkgBarcode }
+            if (bu.pkgBarcode) prod.configured = true
+          }
+          if (prod.hasUnits && prod.unitLevel && typeof bu.unitBarcode === 'string' && bu.unitBarcode !== (prod.unitLevel.barcode || '')) {
+            prod.unitLevel = { ...prod.unitLevel, barcode: bu.unitBarcode }
+            if (bu.unitBarcode) prod.configured = true
+          }
+          prod.updatedAt = op.timestamp
+        }
         if (op.mode === 'clear') {
           delete prod.inventoryCount
         } else {
@@ -1577,6 +1701,23 @@
           if (prod.hasUnits && prod.unitLevel && pu.unitSalePrice > 0) {
             prod.unitLevel = { ...prod.unitLevel, salePrice: pu.unitSalePrice }
             prod.configured = true
+          }
+          prod.updatedAt = op.timestamp
+        }
+        if (op.barcodeUpdate) {
+          const bu = op.barcodeUpdate
+          const curBox = prod.box || { label: unitSingular(prod.unit), barcode: '', salePrice: 0, wholesalePrice: 0 }
+          if (typeof bu.boxBarcode === 'string' && bu.boxBarcode !== (curBox.barcode || '')) {
+            prod.box = { ...curBox, label: curBox.label || unitSingular(prod.unit), barcode: bu.boxBarcode }
+            if (bu.boxBarcode) prod.configured = true
+          }
+          if (prod.hasPackages && prod.package && typeof bu.pkgBarcode === 'string' && bu.pkgBarcode !== (prod.package.barcode || '')) {
+            prod.package = { ...prod.package, barcode: bu.pkgBarcode }
+            if (bu.pkgBarcode) prod.configured = true
+          }
+          if (prod.hasUnits && prod.unitLevel && typeof bu.unitBarcode === 'string' && bu.unitBarcode !== (prod.unitLevel.barcode || '')) {
+            prod.unitLevel = { ...prod.unitLevel, barcode: bu.unitBarcode }
+            if (bu.unitBarcode) prod.configured = true
           }
           prod.updatedAt = op.timestamp
         }
@@ -1676,6 +1817,7 @@
         viewSummary.classList.toggle('hidden', sec !== 'summary')
         mainTabsBar.classList.toggle('hidden', !isAdminUser() || sec === 'count' || sec === 'new')
         if (sec !== 'list') stopCamera()
+        if (sec !== 'count' && sec !== 'new') stopMiniCamera()
         window.scrollTo({ top: 0, behavior: 'instant' })
       }
 
@@ -1759,6 +1901,14 @@
               pills.push('<span class="pill sale">Venta: ' + fmtMoney(product.box.salePrice) + '</span>')
             } else {
               pills.push('<span class="pill noprice">Sin precio venta</span>')
+            }
+            const hasAnyBc = Boolean(
+              (product.box?.barcode || '').trim() ||
+              (product.hasPackages && (product.package?.barcode || '').trim()) ||
+              (product.hasUnits && (product.unitLevel?.barcode || '').trim())
+            )
+            if (!hasAnyBc) {
+              pills.push('<span class="pill nocode">Sin código</span>')
             }
           }
           row.innerHTML =
@@ -1901,6 +2051,49 @@
           salePriceFields.classList.add('hidden')
         }
 
+        // Configurar bloque de Código de Barras
+        stopMiniCamera()
+        const curBoxBc = (prod.box?.barcode || '').trim()
+        const curPkgBc = hasPkg ? (prod.package?.barcode || '').trim() : ''
+        const curUnitBc = hasUnit ? (prod.unitLevel?.barcode || '').trim() : ''
+
+        bcBoxLabel.textContent = 'Código ' + unitSingular(prod.unit)
+        inBcBox.value = curBoxBc
+        bcPkgWrap.classList.toggle('hidden', !hasPkg)
+        if (hasPkg) {
+          bcPkgLabel.textContent = 'Código ' + (prod.package.label || 'Paquete')
+          inBcPkg.value = curPkgBc
+        } else {
+          inBcPkg.value = ''
+        }
+        bcUnitWrap.classList.toggle('hidden', !hasUnit)
+        if (hasUnit) {
+          bcUnitLabel.textContent = 'Código ' + (prod.unitLevel.label || 'Unidad')
+          inBcUnit.value = curUnitBc
+        } else {
+          inBcUnit.value = ''
+        }
+
+        const missingAnyBc = !curBoxBc || (hasPkg && !curPkgBc) || (hasUnit && !curUnitBc)
+        if (missingAnyBc) {
+          barcodeCard.className = 'bc-card'
+          barcodeCardTitle.textContent = '║▌ Código de Barras (falta registrar)'
+          toggleEditBcBtn.classList.add('hidden')
+          barcodeCardSummary.classList.add('hidden')
+          barcodeCardFields.classList.remove('hidden')
+        } else {
+          barcodeCard.className = 'bc-card ok'
+          barcodeCardTitle.textContent = '✓ Códigos de Barras registrados'
+          toggleEditBcBtn.classList.remove('hidden')
+          toggleEditBcBtn.textContent = 'Editar códigos'
+          const bcParts = [unitSingular(prod.unit) + ': ' + curBoxBc]
+          if (hasPkg && curPkgBc) bcParts.push((prod.package.label || 'Paq') + ': ' + curPkgBc)
+          if (hasUnit && curUnitBc) bcParts.push((prod.unitLevel.label || 'Und') + ': ' + curUnitBc)
+          barcodeCardSummary.textContent = bcParts.join(' · ')
+          barcodeCardSummary.classList.remove('hidden')
+          barcodeCardFields.classList.add('hidden')
+        }
+
         lvlBoxCard.classList.toggle('highlight', !scannedLevel || scannedLevel.key === 'box')
         lvlPkgCard.classList.toggle('highlight', Boolean(scannedLevel && scannedLevel.key === 'pkg'))
         lvlUnitCard.classList.toggle('highlight', Boolean(scannedLevel && scannedLevel.key === 'unit'))
@@ -1964,6 +2157,33 @@
         const isHidden = salePriceFields.classList.toggle('hidden')
         toggleEditPriceBtn.textContent = isHidden ? 'Editar precio' : 'Ocultar'
       })
+
+      toggleEditBcBtn.addEventListener('click', () => {
+        const isHidden = barcodeCardFields.classList.toggle('hidden')
+        toggleEditBcBtn.textContent = isHidden ? 'Editar códigos' : 'Ocultar'
+        if (isHidden) stopMiniCamera()
+      })
+
+      function findBarcodeConflict(code, ignoreSupplierId, ignoreProdName) {
+        const clean = String(code || '').trim().toLowerCase()
+        if (!clean) return null
+        for (const s of suppliers) {
+          for (const p of (s.products || [])) {
+            if (s.id === ignoreSupplierId && (p.name || '').trim().toLowerCase() === (ignoreProdName || '').trim().toLowerCase()) continue
+            const checks = [
+              { c: p.box?.barcode, lvl: unitSingular(p.unit) },
+              { c: p.hasPackages ? p.package?.barcode : '', lvl: p.package?.label || 'Paquete' },
+              { c: p.hasUnits ? p.unitLevel?.barcode : '', lvl: p.unitLevel?.label || 'Unidad' },
+            ]
+            for (const ch of checks) {
+              if (ch.c && String(ch.c).trim().toLowerCase() === clean) {
+                return { supplier: s.name, product: p.name, level: ch.lvl }
+              }
+            }
+          }
+        }
+        return null
+      }
 
       function getDraftProductForPreview(prod) {
         const sBox = parseFloat(inSaleBox.value) || 0
@@ -2039,6 +2259,32 @@
         const sUnit = parseFloat(inSaleUnit.value) || 0
         const hasPriceChanges = sBox > 0 || wBox > 0 || sPkg > 0 || sUnit > 0
 
+        const newBoxBc = inBcBox.value.trim()
+        const newPkgBc = prod.hasPackages ? inBcPkg.value.trim() : ''
+        const newUnitBc = prod.hasUnits ? inBcUnit.value.trim() : ''
+
+        // Validar códigos duplicados antes de guardar
+        const enteredBcs = [newBoxBc, newPkgBc, newUnitBc].filter(Boolean)
+        const seenLocalBc = new Set()
+        for (const c of enteredBcs) {
+          const low = c.toLowerCase()
+          if (seenLocalBc.has(low)) {
+            showNotice(cntNotice, 'warn', 'El código "' + c + '" está repetido en dos niveles de este mismo producto.')
+            return
+          }
+          seenLocalBc.add(low)
+          const conflict = findBarcodeConflict(c, sup.id, prod.name)
+          if (conflict) {
+            showNotice(cntNotice, 'warn', 'El código "' + c + '" ya pertenece a "' + conflict.product + '" (' + conflict.level + ' · ' + conflict.supplier + ').')
+            return
+          }
+        }
+
+        const hasBcChanges =
+          newBoxBc !== (prod.box?.barcode || '').trim() ||
+          (prod.hasPackages && newPkgBc !== (prod.package?.barcode || '').trim()) ||
+          (prod.hasUnits && newUnitBc !== (prod.unitLevel?.barcode || '').trim())
+
         const op = {
           supplierId: sup.id,
           prodName: prod.name,
@@ -2052,6 +2298,13 @@
                 boxWholesalePrice: wBox,
                 pkgSalePrice: sPkg,
                 unitSalePrice: sUnit,
+              }
+            : null,
+          barcodeUpdate: hasBcChanges
+            ? {
+                boxBarcode: newBoxBc,
+                pkgBarcode: newPkgBc,
+                unitBarcode: newUnitBc,
               }
             : null,
           location: inLocation.value.trim(),
@@ -2612,6 +2865,175 @@
       sizeCamBtn.addEventListener('click', () => {
         const tall = videoBox.classList.toggle('tall')
         sizeCamBtn.textContent = tall ? '−' : '+'
+      })
+
+      // ===================== MINI-CÁMARA PARA ASIGNAR CÓDIGOS EN CONTEO / NUEVO =====================
+      const miniCamWrap = document.getElementById('miniCamWrap')
+      const miniVideo = document.getElementById('miniVideo')
+      const miniLaserFrame = document.getElementById('miniLaserFrame')
+      const miniCamMsg = document.getElementById('miniCamMsg')
+      const miniScanFlash = document.getElementById('miniScanFlash')
+      const miniScanDot = document.getElementById('miniScanDot')
+      const miniScanTitle = document.getElementById('miniScanTitle')
+
+      const npMiniCamWrap = document.getElementById('npMiniCamWrap')
+      const npMiniVideo = document.getElementById('npMiniVideo')
+      const npLaserFrame = document.getElementById('npLaserFrame')
+      const npCamMsg = document.getElementById('npCamMsg')
+      const npScanDot = document.getElementById('npScanDot')
+
+      let miniStream = null
+      let miniRaf = null
+      let miniActive = false
+
+      function stopMiniCamera() {
+        miniActive = false
+        if (miniRaf) { cancelAnimationFrame(miniRaf); miniRaf = null }
+        if (miniStream) { miniStream.getTracks().forEach((t) => { try { t.stop() } catch {} }); miniStream = null }
+        ;[miniVideo, npMiniVideo].forEach((v) => { v.srcObject = null; v.classList.remove('show') })
+        ;[miniLaserFrame, npLaserFrame].forEach((l) => l.classList.remove('show'))
+        ;[miniScanDot, npScanDot].forEach((d) => d.classList.remove('on'))
+        miniCamWrap.classList.add('hidden')
+        npMiniCamWrap.classList.add('hidden')
+        document.querySelectorAll('.bc-scan-btn').forEach((b) => b.classList.remove('active'))
+      }
+
+      async function startMiniCamera(mode, targetInputEl, titleText) {
+        stopCamera()
+        stopMiniCamera()
+        miniActive = true
+
+        const isNew = mode === 'new'
+        const wrapEl = isNew ? npMiniCamWrap : miniCamWrap
+        const vEl = isNew ? npMiniVideo : miniVideo
+        const lEl = isNew ? npLaserFrame : miniLaserFrame
+        const mEl = isNew ? npCamMsg : miniCamMsg
+        const dEl = isNew ? npScanDot : miniScanDot
+
+        wrapEl.classList.remove('hidden')
+        if (!isNew) miniScanTitle.textContent = 'Leyendo: ' + titleText
+        mEl.style.display = 'block'
+        mEl.textContent = 'Abriendo cámara...'
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          mEl.textContent = 'Cámara no disponible (requiere HTTPS).'
+          return
+        }
+
+        const handleMiniHit = (raw) => {
+          const code = String(raw || '').trim()
+          if (!code || !miniActive) return
+          beep()
+          targetInputEl.value = code
+          if (!isNew) {
+            miniScanFlash.textContent = '✓ ' + code
+            miniScanFlash.classList.add('show')
+            const ctx = getActiveProductObj()
+            const conflict = ctx ? findBarcodeConflict(code, ctx.sup.id, ctx.prod.name) : null
+            if (conflict) {
+              showNotice(cntNotice, 'warn', 'Atención: este código ya está en "' + conflict.product + '" (' + conflict.level + ').')
+            } else {
+              showNotice(cntNotice, 'ok', 'Código asignado (' + titleText + '): ' + code)
+            }
+          }
+          setTimeout(() => {
+            if (!isNew) miniScanFlash.classList.remove('show')
+            stopMiniCamera()
+          }, 550)
+        }
+
+        try {
+          let stream
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+              audio: false,
+            })
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          }
+          if (!miniActive) { stream.getTracks().forEach((t) => t.stop()); return }
+          miniStream = stream
+          vEl.srcObject = stream
+          await vEl.play()
+          mEl.style.display = 'none'
+          vEl.classList.add('show')
+          lEl.classList.add('show')
+          dEl.classList.add('on')
+
+          if ('BarcodeDetector' in window) {
+            try {
+              let formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+              if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+                const sup = await window.BarcodeDetector.getSupportedFormats()
+                const valid = formats.filter((f) => sup.includes(f))
+                if (valid.length > 0) formats = valid
+              }
+              const detector = new window.BarcodeDetector({ formats })
+              let lastT = 0
+              const loop = async (ts) => {
+                if (!miniActive) return
+                if (vEl.readyState >= 2 && ts - lastT >= 160) {
+                  lastT = ts
+                  try {
+                    const codes = await detector.detect(vEl)
+                    if (codes && codes.length > 0 && codes[0].rawValue) handleMiniHit(codes[0].rawValue)
+                  } catch {}
+                }
+                miniRaf = requestAnimationFrame(loop)
+              }
+              miniRaf = requestAnimationFrame(loop)
+              return
+            } catch {}
+          }
+
+          if (window.ZXing) {
+            const reader = new window.ZXing.BrowserMultiFormatReader()
+            const canvas = document.createElement('canvas')
+            const ctx2 = canvas.getContext('2d')
+            let lastT = 0
+            const zLoop = (ts) => {
+              if (!miniActive) return
+              if (vEl.readyState >= 2 && ts - lastT >= 260) {
+                lastT = ts
+                try {
+                  canvas.width = vEl.videoWidth || 640
+                  canvas.height = vEl.videoHeight || 480
+                  ctx2.drawImage(vEl, 0, 0, canvas.width, canvas.height)
+                  const img = new Image()
+                  img.onload = () => {
+                    reader.decodeFromImageElement(img).then((res) => {
+                      if (res && res.getText) handleMiniHit(res.getText())
+                    }).catch(() => {})
+                  }
+                  img.src = canvas.toDataURL('image/jpeg', 0.75)
+                } catch {}
+              }
+              miniRaf = requestAnimationFrame(zLoop)
+            }
+            miniRaf = requestAnimationFrame(zLoop)
+          }
+        } catch {
+          mEl.textContent = 'No se pudo abrir la cámara.'
+        }
+      }
+
+      document.getElementById('closeMiniCamBtn').addEventListener('click', stopMiniCamera)
+      document.getElementById('closeNpCamBtn').addEventListener('click', stopMiniCamera)
+
+      document.querySelectorAll('[data-bc-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.bcTarget
+          const input = t === 'pkg' ? inBcPkg : t === 'unit' ? inBcUnit : inBcBox
+          const title = t === 'pkg' ? bcPkgLabel.textContent : t === 'unit' ? bcUnitLabel.textContent : bcBoxLabel.textContent
+          startMiniCamera('count', input, title)
+          btn.classList.add('active')
+        })
+      })
+
+      document.getElementById('npScanBtn').addEventListener('click', (e) => {
+        startMiniCamera('new', document.getElementById('npBarcode'), 'Producto Nuevo')
+        e.target.classList.add('active')
       })
 
       // Boot
